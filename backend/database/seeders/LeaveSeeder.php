@@ -5,95 +5,14 @@ namespace Database\Seeders;
 use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
-use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 class LeaveSeeder extends Seeder
 {
     public function run(): void
     {
-        $password = '2enapps123';
-
-        $companyId = DB::table('companies')->where('name', '2en Apps Sdn. Bhd.')->value('id');
-        if (! $companyId) {
-            $companyId = DB::table('companies')->insertGetId([
-                'name' => '2en Apps Sdn. Bhd.',
-                'registration_no' => '202601000001',
-                'state_code' => 'SELANGOR',
-                'country' => 'MALAYSIA',
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-
-        $branches = [];
-        foreach ([
-            ['Arkib Negara', 'ARKIB', 'WP_PUTRAJAYA'],
-            ['SPRM Putrajaya', 'SPRM', 'WP_PUTRAJAYA'],
-            ['HQ Cyberjaya', 'HQ', 'SELANGOR'],
-            ['PBM Putrajaya', 'PBM', 'WP_PUTRAJAYA'],
-        ] as $branch) {
-            DB::table('branches')->updateOrInsert(
-                ['company_id' => $companyId, 'code' => $branch[1]],
-                ['name' => $branch[0], 'state_code' => $branch[2], 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]
-            );
-            $branches[$branch[1]] = DB::table('branches')->where('company_id', $companyId)->where('code', $branch[1])->value('id');
-        }
-
-        $departments = [];
-        foreach ([
-            ['Human Resource', 'HR'],
-            ['Development', 'DEV'],
-            ['Quality Assurance', 'QA'],
-            ['Business Analysis', 'BA'],
-            ['Project', 'PROJECT'],
-        ] as $department) {
-            DB::table('departments')->updateOrInsert(
-                ['company_id' => $companyId, 'code' => $department[1]],
-                ['name' => $department[0], 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]
-            );
-            $departments[$department[1]] = DB::table('departments')->where('company_id', $companyId)->where('code', $department[1])->value('id');
-        }
-
-        $positions = [];
-        foreach ([
-            ['Owner / Boss', 'BOSS', 'HR'],
-            ['HR Admin', 'HR_ADMIN', 'HR'],
-            ['HR Manager', 'HR_MANAGER', 'HR'],
-            ['Department Manager', 'DEPT_MANAGER', 'DEV'],
-            ['Staff', 'STAFF', 'DEV'],
-            ['Intern', 'INTERN', 'DEV'],
-        ] as $position) {
-            DB::table('positions')->updateOrInsert(
-                ['company_id' => $companyId, 'code' => $position[1]],
-                [
-                    'department_id' => $departments[$position[2]],
-                    'title' => $position[0],
-                    'job_grade' => $position[1],
-                    'is_active' => true,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]
-            );
-            $positions[$position[1]] = DB::table('positions')->where('company_id', $companyId)->where('code', $position[1])->value('id');
-        }
-
-        $roleIds = [];
-        foreach ([
-            ['OWNER_BOSS', 'Owner / Boss'],
-            ['HR_ADMIN', 'HR Admin'],
-            ['MANAGER', 'Department Manager'],
-            ['STAFF', 'Staff'],
-            ['INTERN', 'Intern'],
-        ] as $role) {
-            DB::table('roles')->updateOrInsert(['code' => $role[0]], ['name' => $role[1], 'description' => null, 'is_system' => true, 'created_at' => now()]);
-            $roleIds[$role[0]] = DB::table('roles')->where('code', $role[0])->value('id');
-        }
-
         $defaultBalance = [
             'AL' => 10,
             'MC' => 14,
@@ -108,81 +27,27 @@ class LeaveSeeder extends Seeder
         $balance = fn (array $overrides = []) => array_merge($defaultBalance, $overrides);
 
         $people = [
-            ['key' => 'boss', 'staff_id' => 'EMP-2026-0001', 'name' => 'Ahmad Fauzi', 'email' => 'ahmad.fauzi@2enapps.com', 'role' => 'OWNER_BOSS', 'position' => 'BOSS', 'department' => 'HR', 'branch' => 'HQ', 'manager' => null, 'balance' => $balance(['AL' => 12])],
-            ['key' => 'hr', 'staff_id' => 'EMP-2026-0002', 'name' => 'Siti Aminah', 'email' => 'siti.aminah@2enapps.com', 'role' => 'HR_ADMIN', 'position' => 'HR_ADMIN', 'department' => 'HR', 'branch' => 'HQ', 'manager' => 'boss', 'balance' => $balance()],
-            ['key' => 'hr_manager', 'staff_id' => 'EMP-2026-0003', 'name' => 'Nurul Aini', 'email' => 'nurul.aini@2enapps.com', 'role' => 'MANAGER', 'position' => 'HR_MANAGER', 'department' => 'HR', 'branch' => 'HQ', 'manager' => 'boss', 'balance' => $balance(['AL' => 12])],
-            ['key' => 'manager_dev', 'staff_id' => 'EMP-2026-0004', 'name' => 'Li Wei Ming', 'email' => 'li.wei.ming@2enapps.com', 'role' => 'MANAGER', 'position' => 'DEPT_MANAGER', 'department' => 'DEV', 'branch' => 'HQ', 'manager' => 'boss', 'balance' => $balance(['AL' => 5])],
-            ['key' => 'staff_dev', 'staff_id' => 'EMP-2026-0005', 'name' => 'Aina Najwa', 'email' => 'aina.najwa@2enapps.com', 'role' => 'STAFF', 'position' => 'STAFF', 'department' => 'DEV', 'branch' => 'HQ', 'manager' => 'manager_dev', 'balance' => $balance(['AL' => 8])],
-            ['key' => 'intern_dev', 'staff_id' => 'EMP-2026-0006', 'name' => 'Arun Kumar', 'email' => 'arun.kumar@2enapps.com', 'role' => 'INTERN', 'position' => 'INTERN', 'department' => 'DEV', 'branch' => 'HQ', 'manager' => 'manager_dev', 'balance' => $balance(['AL' => 0, 'RL' => 1])],
-            ['key' => 'staff_hr', 'staff_id' => 'EMP-2026-0007', 'name' => 'Mei Ling', 'email' => 'mei.ling@2enapps.com', 'role' => 'STAFF', 'position' => 'STAFF', 'department' => 'HR', 'branch' => 'HQ', 'manager' => 'hr_manager', 'balance' => $balance()],
-            ['key' => 'manager_qa', 'staff_id' => 'EMP-2026-0008', 'name' => 'Hafiz Rahman', 'email' => 'hafiz.rahman@2enapps.com', 'role' => 'MANAGER', 'position' => 'DEPT_MANAGER', 'department' => 'QA', 'branch' => 'HQ', 'manager' => 'boss', 'balance' => $balance(['AL' => 12])],
-            ['key' => 'staff_qa', 'staff_id' => 'EMP-2026-0009', 'name' => 'Priya Raman', 'email' => 'priya.raman@2enapps.com', 'role' => 'STAFF', 'position' => 'STAFF', 'department' => 'QA', 'branch' => 'HQ', 'manager' => 'manager_qa', 'balance' => $balance()],
-            ['key' => 'manager_ba', 'staff_id' => 'EMP-2026-0010', 'name' => 'Daniel Lim', 'email' => 'daniel.lim@2enapps.com', 'role' => 'MANAGER', 'position' => 'DEPT_MANAGER', 'department' => 'BA', 'branch' => 'HQ', 'manager' => 'boss', 'balance' => $balance(['AL' => 12])],
-            ['key' => 'manager_project', 'staff_id' => 'EMP-2026-0011', 'name' => 'Ravi Menon', 'email' => 'ravi.menon@2enapps.com', 'role' => 'MANAGER', 'position' => 'DEPT_MANAGER', 'department' => 'PROJECT', 'branch' => 'HQ', 'manager' => 'boss', 'balance' => $balance(['AL' => 12])],
+            'boss' => ['employee_no' => 'OWNER-0001', 'status' => 'Active', 'balance' => $balance(['AL' => 12])],
+            'hr' => ['employee_no' => 'EMP-2021-0007', 'status' => 'Active', 'balance' => $balance()],
+            'manager' => ['employee_no' => 'EMP-2024-0025', 'status' => 'Active', 'balance' => $balance(['AL' => 5])],
+            'staff' => ['employee_no' => 'EMP-2026-0042', 'status' => 'Active', 'balance' => $balance(['AL' => 8])],
+            'intern' => ['employee_no' => 'EMP-2026-0071', 'status' => 'Probation', 'balance' => $balance(['AL' => 0, 'RL' => 1])],
         ];
 
         $employeeIds = [];
-        foreach ($people as $person) {
-            User::updateOrCreate(
-                ['email' => $person['email']],
-                ['name' => $person['name'], 'password' => $password, 'email_verified_at' => now()]
-            );
-
-            $userAccountId = DB::table('user_accounts')->where('email', $person['email'])->value('id');
-            if (! $userAccountId) {
-                $userAccountId = DB::table('user_accounts')->insertGetId([
-                    'username' => strstr($person['email'], '@', true),
-                    'email' => $person['email'],
-                    'password_hash' => Hash::make($password),
-                    'status' => 'Active',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
-
-            DB::table('user_roles')->updateOrInsert([
-                'user_id' => $userAccountId,
-                'role_id' => $roleIds[$person['role']],
-            ], ['assigned_at' => now(), 'scope_company_id' => null, 'scope_department_id' => null]);
-
-            $names = explode(' ', $person['name']);
-            $employee = Employee::updateOrCreate(
-                ['employee_no' => $person['staff_id']],
-                [
-                    'company_id' => $companyId,
-                    'branch_id' => $branches[$person['branch']],
-                    'department_id' => $departments[$person['department']],
-                    'position_id' => $positions[$person['position']],
-                    'user_id' => $userAccountId,
-                    'first_name' => $names[0],
-                    'last_name' => end($names),
-                    'full_name' => $person['name'],
-                    'nationality_code' => 'MALAYSIAN',
-                    'state_code' => $person['branch'] === 'HQ' ? 'SELANGOR' : 'WP_PUTRAJAYA',
-                    'email' => $person['email'],
-                    'phone' => sprintf('012-345 %04d', count($employeeIds) + 1),
-                    'employment_type' => $person['role'] === 'INTERN' ? 'INTERN' : 'PERMANENT',
-                    'employment_status' => 'Active',
-                    'hire_date' => '2023-03-01',
-                    'balance_json' => $person['balance'],
-                    'carry_json' => ['from_year' => 0, 'days' => 0, 'used' => 0],
-                ]
-            );
-
-            $employeeIds[$person['key']] = (int) $employee->id;
+        foreach ($people as $key => $person) {
+            $employee = Employee::where('employee_no', $person['employee_no'])->firstOrFail();
+            $employee->update([
+                'employment_status' => $person['status'],
+                'deleted_at' => null,
+                'balance_json' => $person['balance'],
+            ]);
+            $employeeIds[$key] = (int) $employee->id;
         }
 
         Employee::whereNull('deleted_at')
-            ->whereNotIn('employee_no', array_column($people, 'staff_id'))
+            ->whereNotIn('employee_no', array_column($people, 'employee_no'))
             ->update(['employment_status' => 'Terminated', 'deleted_at' => now()]);
-
-        foreach ($people as $person) {
-            if ($person['manager']) {
-                Employee::where('id', $employeeIds[$person['key']])->update([
-                    'reports_to_employee_id' => $employeeIds[$person['manager']],
-                ]);
-            }
-        }
 
         DB::table('notifications')->delete();
         Holiday::query()->delete();
@@ -213,8 +78,8 @@ class LeaveSeeder extends Seeder
         $requests = [
             [
                 'id' => 'REQ-2026-0143',
-                'employee_key' => 'staff_dev',
-                'handover' => 'Arun Kumar',
+                'employee_key' => 'staff',
+                'handover' => 'Muhammad Arif Bin Kamal',
                 'type' => 'AL',
                 'start' => '2026-11-24',
                 'end' => '2026-11-24',
@@ -225,19 +90,19 @@ class LeaveSeeder extends Seeder
                 'step' => 2,
                 'submitted' => '17 Nov 2026, 09:12',
                 'steps' => [
-                    ['name' => 'Substitute · Arun Kumar', 'role' => 'staff', 'status' => 'approved'],
-                    ['name' => 'Department Manager · Li Wei Ming', 'role' => 'manager', 'status' => 'pending'],
+                    ['name' => 'Substitute · Muhammad Arif Bin Kamal', 'role' => 'staff', 'status' => 'approved'],
+                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'pending'],
                     ['name' => 'HR Admin', 'role' => 'hr_admin', 'status' => 'pending'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Aina Najwa', 'status' => 'ok', 'time' => '17 Nov 09:12', 'note' => 'Request created'],
-                    ['label' => 'Substitute assigned', 'by' => 'Aina Najwa', 'status' => 'ok', 'time' => '17 Nov 09:12', 'note' => 'Handover to Arun Kumar before approval'],
+                    ['label' => 'Submitted', 'by' => 'Aina Binti Rahman', 'status' => 'ok', 'time' => '17 Nov 09:12', 'note' => 'Request created'],
+                    ['label' => 'Substitute assigned', 'by' => 'Aina Binti Rahman', 'status' => 'ok', 'time' => '17 Nov 09:12', 'note' => 'Handover to Muhammad Arif Bin Kamal before approval'],
                 ],
             ],
             [
                 'id' => 'REQ-2026-0142',
-                'employee_key' => 'manager_dev',
-                'handover' => 'Aina Najwa',
+                'employee_key' => 'manager',
+                'handover' => 'Aina Binti Rahman',
                 'type' => 'AL',
                 'start' => '2026-11-23',
                 'end' => '2026-11-24',
@@ -251,13 +116,13 @@ class LeaveSeeder extends Seeder
                     ['name' => 'Boss', 'role' => 'boss', 'status' => 'pending'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Li Wei Ming', 'status' => 'ok', 'time' => '17 Nov 09:12', 'note' => 'Department manager leave routes to Boss only'],
+                    ['label' => 'Submitted', 'by' => 'Lim Wei Jian', 'status' => 'ok', 'time' => '17 Nov 09:12', 'note' => 'Department manager leave routes to Boss only'],
                 ],
             ],
             [
                 'id' => 'REQ-2026-0141',
                 'employee_key' => 'hr',
-                'handover' => 'Mei Ling',
+                'handover' => 'Aina Binti Rahman',
                 'type' => 'MC',
                 'start' => '2026-11-18',
                 'end' => '2026-11-19',
@@ -268,16 +133,16 @@ class LeaveSeeder extends Seeder
                 'step' => 1,
                 'submitted' => '16 Nov 2026, 16:40',
                 'steps' => [
-                    ['name' => 'Department Manager · Nurul Aini', 'role' => 'manager', 'status' => 'pending'],
+                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'pending'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Siti Aminah', 'status' => 'ok', 'time' => '16 Nov 16:40', 'note' => 'HR Admin leave routes to own department manager'],
+                    ['label' => 'Submitted', 'by' => 'Siti Aminah Binti Osman', 'status' => 'ok', 'time' => '16 Nov 16:40', 'note' => 'HR Admin leave routes to own department manager'],
                 ],
             ],
             [
                 'id' => 'REQ-2026-0140',
                 'employee_key' => 'boss',
-                'handover' => '—',
+                'handover' => 'Aina Binti Rahman',
                 'type' => 'AL',
                 'start' => '2026-12-01',
                 'end' => '2026-12-02',
@@ -291,13 +156,13 @@ class LeaveSeeder extends Seeder
                     ['name' => 'HR Admin (record & finalisation)', 'role' => 'hr_admin', 'status' => 'pending'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Ahmad Fauzi', 'status' => 'ok', 'time' => '15 Nov 11:05', 'note' => 'Boss leave sent to HR Admin for finalisation'],
+                    ['label' => 'Submitted', 'by' => 'Mohd Faisal Bin Kamal', 'status' => 'ok', 'time' => '15 Nov 11:05', 'note' => 'Boss leave sent to HR Admin for finalisation'],
                 ],
             ],
             [
                 'id' => 'REQ-2026-0138',
-                'employee_key' => 'intern_dev',
-                'handover' => 'Li Wei Ming',
+                'employee_key' => 'intern',
+                'handover' => 'Aina Binti Rahman',
                 'type' => 'RL',
                 'start' => '2026-11-10',
                 'end' => '2026-11-10',
@@ -308,21 +173,21 @@ class LeaveSeeder extends Seeder
                 'step' => 3,
                 'submitted' => '02 Nov 2026, 10:00',
                 'steps' => [
-                    ['name' => 'Substitute · Li Wei Ming', 'role' => 'staff', 'status' => 'approved'],
-                    ['name' => 'Department Manager · Li Wei Ming', 'role' => 'manager', 'status' => 'approved'],
+                    ['name' => 'Substitute · Aina Binti Rahman', 'role' => 'staff', 'status' => 'approved'],
+                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'approved'],
                     ['name' => 'HR Admin', 'role' => 'hr_admin', 'status' => 'approved'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Arun Kumar', 'status' => 'ok', 'time' => '02 Nov 10:00', 'note' => 'PH worked on 8 Nov'],
-                    ['label' => 'Substitute assigned', 'by' => 'Arun Kumar', 'status' => 'ok', 'time' => '02 Nov 10:00', 'note' => 'Handover to Li Wei Ming'],
-                    ['label' => 'Department Manager approved', 'by' => 'Li Wei Ming', 'status' => 'ok', 'time' => '03 Nov 11:20', 'note' => 'RL granted 1:1'],
-                    ['label' => 'HR Admin approved', 'by' => 'Siti Aminah', 'status' => 'ok', 'time' => '03 Nov 15:00', 'note' => 'Ledger debited 1 day'],
+                    ['label' => 'Submitted', 'by' => 'Muhammad Arif Bin Kamal', 'status' => 'ok', 'time' => '02 Nov 10:00', 'note' => 'PH worked on 8 Nov'],
+                    ['label' => 'Substitute assigned', 'by' => 'Muhammad Arif Bin Kamal', 'status' => 'ok', 'time' => '02 Nov 10:00', 'note' => 'Handover to Aina Binti Rahman'],
+                    ['label' => 'Department Manager approved', 'by' => 'Lim Wei Jian', 'status' => 'ok', 'time' => '03 Nov 11:20', 'note' => 'RL granted 1:1'],
+                    ['label' => 'HR Admin approved', 'by' => 'Siti Aminah Binti Osman', 'status' => 'ok', 'time' => '03 Nov 15:00', 'note' => 'Ledger debited 1 day'],
                 ],
             ],
             [
                 'id' => 'REQ-2026-0135',
-                'employee_key' => 'staff_dev',
-                'handover' => 'Siti Aminah',
+                'employee_key' => 'staff',
+                'handover' => 'Muhammad Arif Bin Kamal',
                 'type' => 'AL',
                 'start' => '2026-10-05',
                 'end' => '2026-10-07',
@@ -333,20 +198,20 @@ class LeaveSeeder extends Seeder
                 'step' => 3,
                 'submitted' => '25 Sep 2026, 14:22',
                 'steps' => [
-                    ['name' => 'Substitute · Siti Aminah', 'role' => 'staff', 'status' => 'approved'],
-                    ['name' => 'Department Manager · Li Wei Ming', 'role' => 'manager', 'status' => 'approved'],
+                    ['name' => 'Substitute · Muhammad Arif Bin Kamal', 'role' => 'staff', 'status' => 'approved'],
+                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'approved'],
                     ['name' => 'HR Admin', 'role' => 'hr_admin', 'status' => 'approved'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Aina Najwa', 'status' => 'ok', 'time' => '25 Sep 14:22', 'note' => '—'],
-                    ['label' => 'Substitute assigned', 'by' => 'Aina Najwa', 'status' => 'ok', 'time' => '25 Sep 14:22', 'note' => 'Handover to Siti Aminah'],
-                    ['label' => 'Department Manager approved', 'by' => 'Li Wei Ming', 'status' => 'ok', 'time' => '26 Sep 09:00', 'note' => 'Approved'],
-                    ['label' => 'HR Admin approved', 'by' => 'Siti Aminah', 'status' => 'ok', 'time' => '26 Sep 15:30', 'note' => 'Ledger debited 3 days'],
+                    ['label' => 'Submitted', 'by' => 'Aina Binti Rahman', 'status' => 'ok', 'time' => '25 Sep 14:22', 'note' => '—'],
+                    ['label' => 'Substitute assigned', 'by' => 'Aina Binti Rahman', 'status' => 'ok', 'time' => '25 Sep 14:22', 'note' => 'Handover to Muhammad Arif Bin Kamal'],
+                    ['label' => 'Department Manager approved', 'by' => 'Lim Wei Jian', 'status' => 'ok', 'time' => '26 Sep 09:00', 'note' => 'Approved'],
+                    ['label' => 'HR Admin approved', 'by' => 'Siti Aminah Binti Osman', 'status' => 'ok', 'time' => '26 Sep 15:30', 'note' => 'Ledger debited 3 days'],
                 ],
             ],
             [
                 'id' => 'REQ-2026-0132',
-                'employee_key' => 'staff_dev',
+                'employee_key' => 'staff',
                 'handover' => '—',
                 'type' => 'UL',
                 'start' => '2026-06-12',
@@ -358,16 +223,16 @@ class LeaveSeeder extends Seeder
                 'step' => 1,
                 'submitted' => '11 Jun 2026, 09:40',
                 'steps' => [
-                    ['name' => 'Department Manager · Li Wei Ming', 'role' => 'manager', 'status' => 'rejected'],
+                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'rejected'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Aina Najwa', 'status' => 'ok', 'time' => '11 Jun 09:40', 'note' => '—'],
-                    ['label' => 'Department Manager rejected', 'by' => 'Li Wei Ming', 'status' => 'bad', 'time' => '12 Jun 11:20', 'note' => 'Insufficient coverage that week'],
+                    ['label' => 'Submitted', 'by' => 'Aina Binti Rahman', 'status' => 'ok', 'time' => '11 Jun 09:40', 'note' => '—'],
+                    ['label' => 'Department Manager rejected', 'by' => 'Lim Wei Jian', 'status' => 'bad', 'time' => '12 Jun 11:20', 'note' => 'Insufficient coverage that week'],
                 ],
             ],
             [
                 'id' => 'REQ-2026-0130',
-                'employee_key' => 'staff_hr',
+                'employee_key' => 'intern',
                 'handover' => '—',
                 'type' => 'UL',
                 'start' => '2026-09-20',
@@ -379,11 +244,11 @@ class LeaveSeeder extends Seeder
                 'step' => 1,
                 'submitted' => '18 Sep 2026, 11:02',
                 'steps' => [
-                    ['name' => 'Department Manager · Nurul Aini', 'role' => 'manager', 'status' => 'rejected'],
+                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'rejected'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Mei Ling', 'status' => 'ok', 'time' => '18 Sep 11:02', 'note' => '—'],
-                    ['label' => 'Department Manager rejected', 'by' => 'Nurul Aini', 'status' => 'bad', 'time' => '18 Sep 13:40', 'note' => 'Insufficient coverage that week'],
+                    ['label' => 'Submitted', 'by' => 'Muhammad Arif Bin Kamal', 'status' => 'ok', 'time' => '18 Sep 11:02', 'note' => '—'],
+                    ['label' => 'Department Manager rejected', 'by' => 'Lim Wei Jian', 'status' => 'bad', 'time' => '18 Sep 13:40', 'note' => 'Insufficient coverage that week'],
                 ],
             ],
         ];

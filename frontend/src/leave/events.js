@@ -49,8 +49,7 @@ export function bindEvents() {
       }
       case 'close-modal': closeModal(); break;
       case 'toggle-dark': {
-        const dark = document.documentElement.classList.toggle('dark');
-        localStorage.setItem('leave_dark', dark ? '1' : '0');
+        window.dispatchEvent(new CustomEvent('leave:toggle-dark'));
         break;
       }
       case 'logout': window.dispatchEvent(new CustomEvent('leave:logout')); break;

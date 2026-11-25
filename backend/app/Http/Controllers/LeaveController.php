@@ -529,13 +529,19 @@ class LeaveController extends Controller
         ]);
     }
 
-    private function currentEmployee(): Employee
+    protected function currentEmployee(): Employee
     {
-        $userId = auth()->id();
         $query = Employee::with(['department', 'position', 'branch', 'manager'])
             ->whereNull('deleted_at');
 
+        $accountId = request()->header('X-Leave-Account-Id') ?: request()->input('account_id');
+        $email = request()->header('X-Leave-Email') ?: request()->input('email');
+        $userId = $accountId ?: auth()->id();
+
         $employee = $userId ? (clone $query)->where('user_id', $userId)->first() : null;
+        if (! $employee && $email) {
+            $employee = (clone $query)->where('email', $email)->first();
+        }
         if (! $employee && auth()->user() && auth()->user()->email) {
             $employee = (clone $query)->where('email', auth()->user()->email)->first();
         }
