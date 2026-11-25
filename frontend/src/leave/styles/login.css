@@ -1,0 +1,49 @@
+/* Login screen — company email + password */
+body.login-body{
+  min-height:100vh;
+  display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 15% 10%,#1d3c68 0%,var(--primary) 42%,var(--primary-dark) 100%);
+  color:var(--ink);padding:24px;
+}
+.login-wrap{width:100%;max-width:420px}
+.login-card{
+  background:var(--white);border-radius:18px;padding:34px;
+  box-shadow:0 24px 60px rgba(6,16,34,.35);
+}
+.login-brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.login-logo{
+  width:46px;height:46px;border-radius:12px;background:var(--primary);color:#fff;
+  display:grid;place-items:center;font-weight:800;letter-spacing:.5px;font-size:16px;
+}
+.login-brand strong{display:block;font-size:14px;letter-spacing:.4px}
+.login-brand span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.login-card h1{font-size:22px;line-height:1.25;margin:0 0 6px}
+.login-sub{font-size:13px;color:var(--muted);margin:0 0 22px}
+.login-card label{display:block;font-size:12px;font-weight:700;margin:14px 0 6px;color:var(--ink)}
+.login-input{
+  display:flex;align-items:center;gap:10px;border:1px solid var(--line);
+  border-radius:10px;padding:0 12px;background:#fff;transition:border-color .15s,box-shadow .15s;
+}
+.login-input:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.login-input .ic{width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:1.8;flex:none}
+.login-input input{
+  border:0;outline:0;padding:12px 0;width:100%;font:inherit;font-size:13.5px;color:var(--ink);background:transparent;
+}
+.login-submit{width:100%;justify-content:center;margin-top:24px;padding:13px}
+.login-error{
+  background:var(--red-soft);color:#a32626;border:1px solid #f5c6c6;border-radius:9px;
+  padding:10px 12px;font-size:12.5px;margin-bottom:6px;
+}
+.login-hint{margin-top:18px;font-size:12px;color:var(--muted)}
+.login-hint .link{background:none;border:0;padding:0;font:inherit;cursor:pointer}
+#demoBox{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+#demoBox p{margin:0 0 8px;font-size:12px}
+.demo-list{display:grid;gap:6px;max-height:190px;overflow:auto}
+.demo-row{display:flex;align-items:center;gap:8px;font-size:11.5px}
+.demo-row b{min-width:112px;font-weight:700;color:var(--ink)}
+.demo-row span{flex:1;color:var(--muted);word-break:break-all}
+.demo-row button{
+  border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;
+  font-size:11px;padding:3px 8px;color:var(--primary)
+}
+.login-foot{text-align:center;color:rgba(255,255,255,.65);font-size:11px;margin-top:18px}
