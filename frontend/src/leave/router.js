@@ -34,6 +34,7 @@ export function navigate(screen) {
   const sidebar = $('sidebar');
   if (sidebar) sidebar.classList.remove('open');
   renderAll();
+  window.dispatchEvent(new CustomEvent('leave:screen', { detail: { role: state.role, screen: target } }));
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -60,10 +61,10 @@ export function applyRole() {
       dashTitle.textContent = 'HR Overview';
       dashSub.textContent = 'Leave operations across all departments · 2026.';
     } else if (state.role === 'manager') {
-      dashTitle.textContent = 'Team Overview, ' + state.me.split(' ')[0] + ' 👋';
+      dashTitle.textContent = 'Team leave overview';
       dashSub.textContent = 'Your ' + (p.department_name || 'department') + ' approvals and team leave at a glance.';
     } else {
-      dashTitle.textContent = 'Good morning, ' + state.me.split(' ')[0] + ' 👋';
+      dashTitle.textContent = 'Leave overview';
       dashSub.textContent = 'Your ' + (p.department_name || 'department') + ' leave overview for 2026.';
     }
   }

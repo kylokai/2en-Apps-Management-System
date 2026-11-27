@@ -320,3 +320,45 @@ body.dark .leave-module{--primary:#2456C7;--primary-dark:#12265E;--primary-soft:
   background:transparent;color:#c4ced2;cursor:not-allowed;text-decoration:line-through;
 }
 .leave-module .dp-foot{font-size:10px;color:var(--muted);line-height:1.45;border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
+.leave-module.leave-enterprise{--line:#E2E8F1;background:var(--silver-50)}
+body.dark .leave-module.leave-enterprise{--line:#243249}
+.leave-module.leave-enterprise .card{background:#FFFFFF;border:1px solid #E2E8F1;border-radius:12px;box-shadow:none;padding:16px}
+.leave-module.leave-enterprise .card-head{margin-bottom:12px}
+.leave-module.leave-enterprise .card-head h3{font-size:13px;font-weight:700;letter-spacing:-.01em}
+.leave-module.leave-enterprise .page-head{margin-bottom:16px;align-items:center}
+.leave-module.leave-enterprise .page-head h1{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.leave-module.leave-enterprise .page-head p{font-size:12.5px}
+.leave-module.leave-enterprise .grid{gap:12px}
+.leave-module.leave-enterprise .btn{border-radius:8px;padding:8px 14px;font-weight:650;box-shadow:none}
+.leave-module.leave-enterprise .btn.sm{padding:6px 10px;border-radius:6px}
+.leave-module.leave-enterprise .btn.primary{background:var(--primary);border-color:var(--primary)}
+.leave-module.leave-enterprise .btn.primary:hover{background:#1E4BB8;border-color:#1E4BB8}
+.leave-module.leave-enterprise .btn.ghost{background:#FFFFFF;border-color:#E2E8F1}
+.leave-module.leave-enterprise input,.leave-module.leave-enterprise select,.leave-module.leave-enterprise textarea{border-radius:8px;padding:8px 10px}
+.leave-module.leave-enterprise button,.leave-module.leave-enterprise input,.leave-module.leave-enterprise select,.leave-module.leave-enterprise textarea,.leave-module.leave-enterprise .card,.leave-module.leave-enterprise .type-card,.leave-module.leave-enterprise .side-item,.leave-module.leave-enterprise .step{transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease,transform .15s ease}
+.leave-module.leave-enterprise :focus-visible{outline:2px solid #1E4BB8;outline-offset:2px}
+.leave-module.leave-enterprise input:focus,.leave-module.leave-enterprise select:focus,.leave-module.leave-enterprise textarea:focus{border-color:#1E4BB8;box-shadow:0 0 0 3px rgba(30,75,184,.14)}
+.leave-module.leave-enterprise .btn:hover{transform:translateY(-1px)}
+.leave-module.leave-enterprise .type-card,.leave-module.leave-enterprise .side-item,.leave-module.leave-enterprise .step{border-radius:8px;border-color:#E2E8F1}
+.leave-module.leave-enterprise .type-card:hover,.leave-module.leave-enterprise .side-item:hover,.leave-module.leave-enterprise .step:hover{border-color:#1E4BB8}
+.leave-module.leave-enterprise .type-card.on{box-shadow:0 0 0 2px rgba(30,75,184,.18)}
+.leave-module.leave-enterprise .modal,.leave-module.leave-enterprise .notif-pop,.leave-module.leave-enterprise .datepicker{border:1px solid #E2E8F1;border-radius:12px;box-shadow:none}
+.leave-module.leave-enterprise .toast{border:1px solid rgba(255,255,255,.18);box-shadow:none}
+.leave-module.leave-enterprise .brand-logo{box-shadow:none}
+.leave-module.leave-enterprise .field{margin-bottom:12px}
+.leave-module.leave-enterprise .type-grid{gap:8px}
+.leave-module.leave-enterprise .mini-row{padding:8px 0}
+.leave-module.leave-enterprise .modal-body{padding:16px}
+.leave-module.leave-enterprise .modal-head,.leave-module.leave-enterprise .modal-foot{padding-left:16px;padding-right:16px}
+.leave-module.leave-enterprise table{font-variant-numeric:tabular-nums}
+.leave-module.leave-enterprise th{font-size:11px;font-weight:600;letter-spacing:.12em;color:var(--silver-500);background:var(--silver-50);padding:9px 12px;border-bottom:1px solid var(--line)}
+.leave-module.leave-enterprise td{padding:9px 12px}
+.leave-module.leave-enterprise tbody tr:hover{background:var(--silver-50)}
+.leave-module.leave-enterprise .balance-card .num,.leave-module.leave-enterprise .summary-big span,.leave-module.leave-enterprise .stat b,.leave-module.leave-enterprise .kpi b,.leave-module.leave-enterprise .chart .vl,.leave-module.leave-enterprise .chip,.leave-module.leave-enterprise .pill,.leave-module.leave-enterprise .tab-count,.leave-module.leave-enterprise .nav-badge{font-variant-numeric:tabular-nums}
+.leave-module.leave-enterprise .apply-layout{grid-template-columns:minmax(0,1fr) minmax(300px,340px);gap:14px}
+.leave-module.leave-enterprise .apply-layout>div:last-child{position:sticky;top:16px;align-self:start;display:flex;flex-direction:column;gap:12px}
+.leave-module.leave-enterprise .apply-layout>div:last-child .mt16{margin-top:0}
+body.dark .leave-module.leave-enterprise .card,body.dark .leave-module.leave-enterprise .modal,body.dark .leave-module.leave-enterprise .notif-pop,body.dark .leave-module.leave-enterprise .datepicker,body.dark .leave-module.leave-enterprise .type-card,body.dark .leave-module.leave-enterprise .side-item,body.dark .leave-module.leave-enterprise .step,body.dark .leave-module.leave-enterprise .hier-node{background:#172136;border-color:#243249}
+body.dark .leave-module.leave-enterprise .btn.ghost{background:#172136;border-color:#243249}
+body.dark .leave-module.leave-enterprise .cal-cell{background:#172136}
+body.dark .leave-module.leave-enterprise .cal-cell.we,body.dark .leave-module.leave-enterprise .cal-cell.out{background:#141E31}

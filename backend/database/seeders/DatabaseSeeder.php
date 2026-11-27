@@ -75,6 +75,17 @@ class DatabaseSeeder extends Seeder
                 ['id' => $acc['id']],
                 ['username' => $acc['username'], 'email' => $acc['email'], 'password_hash' =>$password, 'status' => 'Active']
             );
+            DB::table('users')->updateOrInsert(
+                ['email' => $acc['email']],
+                ['name' => $acc['username'], 'password' => $password, 'email_verified_at' => now()]
+            );
+            $authUserId = DB::table('users')->where('email', $acc['email'])->value('id');
+            if ($authUserId) {
+                DB::table('personal_access_tokens')
+                    ->where('tokenable_type', \App\Models\User::class)
+                    ->where('tokenable_id', $authUserId)
+                    ->delete();
+            }
             $roleId = DB::table('roles')->where('code',$acc['role_code'])->value('id');
             if ($roleId) {
                 DB::table('user_roles')->updateOrInsert(['user_id' => $acc['id'], 'role_id' =>$roleId], []);

@@ -534,16 +534,17 @@ class LeaveController extends Controller
         $query = Employee::with(['department', 'position', 'branch', 'manager'])
             ->whereNull('deleted_at');
 
-        $accountId = request()->header('X-Leave-Account-Id') ?: request()->input('account_id');
-        $email = request()->header('X-Leave-Email') ?: request()->input('email');
-        $userId = $accountId ?: auth()->id();
+        $authEmail = auth()->user()?->email;
+        $accountId = $authEmail ? null : (request()->header('X-Leave-Account-Id') ?: request()->input('account_id'));
+        $email = $authEmail ?: (request()->header('X-Leave-Email') ?: request()->input('email'));
+        $userId = $authEmail ? null : ($accountId ?: auth()->id());
 
-        $employee = $userId ? (clone $query)->where('user_id', $userId)->first() : null;
+        $employee = $authEmail ? (clone $query)->where('email', $authEmail)->first() : null;
+        if (! $employee && $userId) {
+            $employee = (clone $query)->where('user_id', $userId)->first();
+        }
         if (! $employee && $email) {
             $employee = (clone $query)->where('email', $email)->first();
-        }
-        if (! $employee && auth()->user() && auth()->user()->email) {
-            $employee = (clone $query)->where('email', auth()->user()->email)->first();
         }
         if (! $employee) {
             abort(404, 'No active employee profile is linked to the authenticated user.');

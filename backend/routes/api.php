@@ -18,6 +18,7 @@ Route::get('/health', function () {
 });
 
 Route::post('/login', [AuthController::class, 'login']);
+Route::middleware('auth:sanctum')->get('/user', [AuthController::class, 'user']);
 
 Route::prefix('staff')->group(function () {
     Route::get('/', [StaffController::class, 'index']);
@@ -38,25 +39,27 @@ Route::prefix('claims')->group(function () {
     Route::get('/', [ClaimController::class, 'index']);
 });
 
-Route::prefix('leave')->group(function () {
-    Route::get('/bootstrap', [LeaveModuleController::class, 'bootstrap']);
-    Route::get('/summary', [LeaveModuleController::class, 'summary']);
-    Route::get('/requests', [LeaveModuleController::class, 'index']);
-    Route::post('/requests', [LeaveModuleController::class, 'store']);
-    Route::post('/requests/{id}/decide', [LeaveModuleController::class, 'decide']);
-    Route::post('/requests/{id}/approve', [LeaveModuleController::class, 'approve']);
-    Route::post('/requests/{id}/reject', [LeaveModuleController::class, 'reject']);
-    Route::post('/requests/{id}/clarify', [LeaveModuleController::class, 'clarify']);
-    Route::post('/requests/{id}/cancel', [LeaveModuleController::class, 'cancel']);
-});
+Route::middleware('auth:sanctum')->group(function () {
+    Route::prefix('leave')->group(function () {
+        Route::get('/bootstrap', [LeaveModuleController::class, 'bootstrap']);
+        Route::get('/summary', [LeaveModuleController::class, 'summary']);
+        Route::get('/requests', [LeaveModuleController::class, 'index']);
+        Route::post('/requests', [LeaveModuleController::class, 'store']);
+        Route::post('/requests/{id}/decide', [LeaveModuleController::class, 'decide']);
+        Route::post('/requests/{id}/approve', [LeaveModuleController::class, 'approve']);
+        Route::post('/requests/{id}/reject', [LeaveModuleController::class, 'reject']);
+        Route::post('/requests/{id}/clarify', [LeaveModuleController::class, 'clarify']);
+        Route::post('/requests/{id}/cancel', [LeaveModuleController::class, 'cancel']);
+    });
 
-Route::prefix('notifications')->group(function () {
-    Route::get('/', [LeaveModuleController::class, 'notifications']);
-    Route::post('/read', [LeaveModuleController::class, 'markNotificationsRead']);
-});
+    Route::prefix('notifications')->group(function () {
+        Route::get('/', [LeaveModuleController::class, 'notifications']);
+        Route::post('/read', [LeaveModuleController::class, 'markNotificationsRead']);
+    });
 
-Route::prefix('holidays')->group(function () {
-    Route::get('/', [LeaveModuleController::class, 'holidays']);
-    Route::post('/', [LeaveModuleController::class, 'addHoliday']);
-    Route::delete('/{id}', [LeaveModuleController::class, 'deleteHoliday']);
+    Route::prefix('holidays')->group(function () {
+        Route::get('/', [LeaveModuleController::class, 'holidays']);
+        Route::post('/', [LeaveModuleController::class, 'addHoliday']);
+        Route::delete('/{id}', [LeaveModuleController::class, 'deleteHoliday']);
+    });
 });

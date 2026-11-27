@@ -1,5 +1,4 @@
 import api from '../services/api.js';
-import { leaveHeaders } from './session.js';
 import { state, hydrate, TYPE_INFO, fmt, fmtDays, findPerson } from './core.js';
 
 function ok(data) {
@@ -7,9 +6,6 @@ function ok(data) {
 }
 
 function fail(error) {
-    if (error.response?.status === 401) {
-        window.dispatchEvent(new CustomEvent('leave:unauthorized'));
-    }
     throw new Error(error.response?.data?.message || error.message || 'Unable to reach the server.');
 }
 
@@ -17,29 +13,29 @@ export async function apiRequest(action, payload) {
     try {
         switch (action) {
             case 'bootstrap':
-                return ok((await api.get('/leave/bootstrap', { headers: leaveHeaders() })).data);
+                return ok((await api.get('/leave/bootstrap')).data);
             case 'leave/list':
-                return ok((await api.get('/leave/requests', { headers: leaveHeaders() })).data);
+                return ok((await api.get('/leave/requests')).data);
             case 'leave/submit':
-                return ok((await api.post('/leave/requests', payload, { headers: leaveHeaders() })).data);
+                return ok((await api.post('/leave/requests', payload)).data);
             case 'leave/decide':
                 return ok((await api.post(`/leave/requests/${encodeURIComponent(payload.id)}/decide`, {
                     decision: payload.decision,
                     remark: payload.remark || '',
-                }, { headers: leaveHeaders() })).data);
+                })).data);
             case 'leave/cancel':
                 return ok((await api.post(`/leave/requests/${encodeURIComponent(payload.id)}/cancel`, {
                     reason: payload.reason,
-                }, { headers: leaveHeaders() })).data);
+                })).data);
             case 'holiday/add':
-                return ok((await api.post('/holidays', payload, { headers: leaveHeaders() })).data);
+                return ok((await api.post('/holidays', payload)).data);
             case 'holiday/delete':
-                return ok((await api.delete(`/holidays/${encodeURIComponent(payload.id)}`, { headers: leaveHeaders() })).data);
+                return ok((await api.delete(`/holidays/${encodeURIComponent(payload.id)}`)).data);
             case 'notifications':
             case 'notifications/list':
-                return ok((await api.get('/notifications', { headers: leaveHeaders() })).data);
+                return ok((await api.get('/notifications')).data);
             case 'notifications/read':
-                return ok((await api.post('/notifications/read', payload?.ids ? { ids: payload.ids } : {}, { headers: leaveHeaders() })).data);
+                return ok((await api.post('/notifications/read', payload?.ids ? { ids: payload.ids } : {})).data);
             case 'notify':
                 return ok({ notifications: state.notifications, unread: state.notifications.filter((item) => !item.is_read).length });
             default:

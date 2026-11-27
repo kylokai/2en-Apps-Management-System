@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -16,8 +17,9 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
+        $email = strtolower(trim($request->email));
         $user = DB::table('user_accounts')
-            ->whereRaw('LOWER(email) = ?', [strtolower(trim($request->email))])
+            ->whereRaw('LOWER(email) = ?', [$email])
             ->first();
 
         if (!$user || !Hash::check($request->password, $user->password_hash)) {
@@ -37,10 +39,23 @@ class AuthController extends Controller
             ->where('id', DB::table('employees')->where('user_id', $user->id)->value('id'))
             ->first();
 
+        $authUser = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        if (!$authUser) {
+            $authUser = User::create([
+                'name' => $user->username,
+                'email' => $user->email,
+                'password' => Hash::make($request->password),
+            ]);
+        }
+        $authUser->tokens()->delete();
+        $token = $authUser->createToken('hr-workspace')->plainTextToken;
+
         DB::table('user_accounts')->where('id', $user->id)->update(['last_login_at' => now()]);
 
         return response()->json([
             'status' => 'success',
+            'token' => $token,
+            'token_type' => 'Bearer',
             'user' => [
                 'account_id' => $user->id,
                 'email' => $user->email,
@@ -48,6 +63,14 @@ class AuthController extends Controller
                 'role_name' => $role->name ?? 'Staff',
                 'employee' => $employee,
             ],
+        ]);
+    }
+
+    public function user(Request $request)
+    {
+        return response()->json([
+            'status' => 'success',
+            'user' => $request->user(),
         ]);
     }
 }

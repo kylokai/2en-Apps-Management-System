@@ -76,7 +76,8 @@ export const screensHtml = `
       <!-- ---------- Dashboard ---------- -->
       <section class="screen active" id="scr-dashboard">
         <div class="page-head">
-          <div><h1 id="dashTitle">Good morning, Aina 👋</h1><p id="dashSub">Here is your leave overview for 2026.</p></div>
+          <div><h1 id="dashTitle">Leave overview</h1><p id="dashSub">Here is your leave overview for 2026.</p></div>
+
           <button class="btn primary" data-action="goto" data-screen="apply" data-roles="boss,hr_admin,manager,staff,intern"><svg class="ic sm"><use href="#i-plus"/></svg>Apply Leave</button>
         </div>
         <div class="grid g4" id="balanceCards"></div>
