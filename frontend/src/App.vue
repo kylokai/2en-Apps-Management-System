@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.16);
 }
 .leave-menu-enter-active, .leave-menu-leave-active {
-  transition: max-height 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+  transition: max-height 0.18s ease-out, opacity 0.18s ease-out, transform 0.18s ease-out;
   overflow: hidden;
 }
 .leave-menu-enter-from, .leave-menu-leave-to {

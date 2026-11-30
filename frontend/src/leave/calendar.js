@@ -1,8 +1,9 @@
 /* calendar.js — approved-only team calendar, department filter and side lists. */
 
 import {
-  state, $, esc, TYPE_INFO, DEPARTMENTS, fmt, fmtDays, iso, TODAY,
-  isPH, phName, isWeekend, deptScope, isGlobalRole
+  state, $, esc, DEPARTMENTS, fmt, fmtDays, iso, TODAY,
+  isPH, phName, isWeekend, deptScope, isGlobalRole,
+  leaveColorKey, leaveColorStyle, leaveColorDot, leaveTypeLabel, leaveTypeName
 } from './core.js';
 
 export function deptOptions(current, allowAll = true) {
@@ -57,9 +58,11 @@ export function renderCalendar() {
     state.requests.filter(r => r.status === 'APPROVED' && r.start <= key && r.end >= key && inCalendarScope(r))
       .slice(0, 3)
       .forEach(r => {
-        events += '<div class="cal-ev ap" data-action="detail" data-id="' + r.id +
-          '" title="' + esc(r.owner + ' · ' + TYPE_INFO[r.type].name + ' · ' + fmt(r.start) + ' – ' + fmt(r.end)) +
-          '">' + r.type + ' ' + esc(r.owner.split(' ')[0]) + '</div>';
+        const key = leaveColorKey(r);
+        events += '<div class="cal-ev ap leave-color" data-leave-color="' + esc(key) + '" style="' + leaveColorStyle(key) +
+          '" data-action="detail" data-id="' + r.id +
+          '" title="' + esc(r.owner + ' · ' + leaveTypeName(r) + ' · ' + fmt(r.start) + ' – ' + fmt(r.end)) +
+          '">' + esc(leaveTypeLabel(r)) + ' ' + esc(r.owner.split(' ')[0]) + '</div>';
       });
     html += '<div class="cal-cell ' + (out ? 'out' : '') + ' ' + (isWeekend(d) ? 'we' : '') + '">' +
       '<div class="dnum"><span>' + d.getDate() + '</span>' +
@@ -80,9 +83,9 @@ export function renderCalendar() {
   const leave = state.requests.filter(r => r.status === 'APPROVED' && r.start <= monthEnd && r.end >= monthStart && inCalendarScope(r))
     .sort((a, b) => a.start.localeCompare(b.start));
   $('calLeaveList').innerHTML = leave.length ? leave.map(r =>
-    '<div class="side-item leave" data-action="detail" data-id="' + r.id + '" style="cursor:pointer"><i class="side-dot"></i><div>' +
-    '<b>' + esc(r.owner) + ' · ' + r.type + '</b>' +
+    '<div class="side-item leave" data-action="detail" data-id="' + r.id + '" style="cursor:pointer">' + leaveColorDot(r) + '<div>' +
+    '<b>' + esc(r.owner) + ' · ' + esc(leaveTypeLabel(r)) + '</b>' +
     '<span>' + fmt(r.start) + ' – ' + fmt(r.end) + ' · ' + fmtDays(r.days) + ' day(s)</span>' +
-    '<span>' + esc(r.dept || '—') + ' · ' + esc(TYPE_INFO[r.type].name) + '</span></div></div>'
+    '<span>' + esc(r.dept || '—') + ' · ' + esc(leaveTypeName(r)) + '</span></div></div>'
   ).join('') : '<div class="side-empty">No approved leave this month.</div>';
 }

@@ -1,20 +1,24 @@
 /* datepicker.js — custom calendar for the readonly leave date fields.
    Weekends and public holidays are disabled; end cannot precede start. */
 
-import { state, $, esc, iso, parseISO, isPH, isWeekend, phName, TODAY } from './core.js';
+import { state, $, esc, iso, parseISO, isPH, isWeekend, phName } from './core.js';
+
 
 let picker = null;
 let documentBound = false;
 let activeInput = null;
 let activeField = 'start';
-let viewMonth = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
+let viewMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+
 
 function fieldValue(field) {
   return field === 'start' ? state.draft.start : state.draft.end;
 }
 
 function disabledReason(date, key) {
+  if (key < iso(new Date())) return 'Past date — not selectable';
   if (isWeekend(date)) return 'Weekend — not selectable';
+
   if (isPH(key)) return 'Public holiday — not selectable: ' + phName(key);
   if (activeField === 'end' && state.draft.start && key < state.draft.start) return 'End date cannot be before the start date';
   return '';
@@ -28,7 +32,8 @@ function pickerHTML() {
   const offset = (first.getDay() + 6) % 7;
   const start = new Date(y, mo, 1 - offset);
   const selected = fieldValue(activeField);
-  const today = iso(TODAY);
+  const today = iso(new Date());
+
 
   let days = '';
   for (let i = 0; i < 42; i++) {
@@ -49,38 +54,21 @@ function pickerHTML() {
   }
 
   return '<div class="dp-head">' +
-    '<button type="button" class="dp-nav" data-dp-nav="-1" aria-label="Previous month">‹</button>' +
+    '<button type="button" class="dp-nav" data-dp-nav="-1" aria-label="Previous month">&lt;</button>' +
     '<span class="dp-title">' + esc(label) + '</span>' +
-    '<button type="button" class="dp-nav" data-dp-nav="1" aria-label="Next month">›</button></div>' +
+    '<button type="button" class="dp-nav" data-dp-nav="1" aria-label="Next month">&gt;</button></div>' +
+
     '<div class="dp-week">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => '<span>' + x + '</span>').join('') + '</div>' +
     '<div class="dp-grid">' + days + '</div>' +
-    '<div class="dp-foot">Weekends and public holidays are disabled. Half-day sessions deduct 0.5 day.</div>';
-}
+    '<div class="dp-foot">Past dates, weekends, and public holidays are disabled. Half-day sessions deduct 0.5 day.</div>';
 
-function place() {
-  if (!picker || !activeInput) return;
-  const rect = activeInput.getBoundingClientRect();
-  const width = picker.offsetWidth;
-  const height = picker.offsetHeight;
-  // The picker is position:fixed, so use viewport coordinates, not document coordinates.
-  let left = rect.left;
-  let top = rect.bottom + 6;
-  if (left + width > window.innerWidth - 12) {
-    left = Math.max(12, window.innerWidth - width - 12);
-  }
-  if (top + height > window.innerHeight - 12) {
-    top = Math.max(12, rect.top - height - 6);
-  }
-  picker.style.left = left + 'px';
-  picker.style.top = top + 'px';
 }
 
 function render() {
   if (!picker) return;
   picker.innerHTML = pickerHTML();
-  place();
-  requestAnimationFrame(place);
 }
+
 
 function close() {
   if (picker) picker.remove();
@@ -114,13 +102,16 @@ function open(input) {
   activeInput = input;
   activeField = input.id === 'applyEnd' ? 'end' : 'start';
   const current = fieldValue(activeField);
-  const base = current ? parseISO(current) : TODAY;
+  const base = current ? parseISO(current) : new Date();
+
   viewMonth = new Date(base.getFullYear(), base.getMonth(), 1);
 
   picker = document.createElement('div');
   picker.className = 'datepicker';
-  document.body.appendChild(picker);
+  const host = input.closest('.dp-wrap') || input.parentElement;
+  host.appendChild(picker);
   render();
+
 
   picker.addEventListener('click', event => {
     const nav = event.target.closest('[data-dp-nav]');

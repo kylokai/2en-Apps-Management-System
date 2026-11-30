@@ -1,3 +1,5 @@
+import { leaveColorLegendHtml } from './core.js';
+
 export const screensHtml = `
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
@@ -106,12 +108,14 @@ export const screensHtml = `
             <div class="field-row">
               <div class="field">
                 <label>Start date *</label>
-                <input type="text" id="applyStart" class="dp-input" placeholder="Select start date" readonly autocomplete="off">
+                <div class="dp-wrap"><input type="text" id="applyStart" class="dp-input" placeholder="Select start date" readonly autocomplete="off"></div>
+
                 <div class="hint">Weekends and public holidays are disabled.</div>
               </div>
               <div class="field">
                 <label>End date *</label>
-                <input type="text" id="applyEnd" class="dp-input" placeholder="Select end date" readonly autocomplete="off">
+                <div class="dp-wrap"><input type="text" id="applyEnd" class="dp-input" placeholder="Select end date" readonly autocomplete="off"></div>
+
                 <div class="hint">Weekends and public holidays are disabled.</div>
               </div>
             </div>
@@ -225,11 +229,15 @@ export const screensHtml = `
               </div>
               <div class="cal-head"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>
               <div class="cal-grid" id="calGrid"></div>
+              <div class="leave-color-legend">
+                <b>Leave type colors</b>
+                <div class="legend-row">${leaveColorLegendHtml()}</div>
+              </div>
               <div class="legend-row">
-                <span><i style="background:var(--green)"></i>Approved leave</span>
-                <span><i style="background:var(--yellow-soft);border:1px solid #f4dc9c"></i>Public holiday</span>
+                <span><i style="background:var(--yellow-soft);border:1px solid #EAB308"></i>Public holiday</span>
                 <span><i style="background:var(--primary)"></i>Today</span>
               </div>
+
             </div>
             <aside class="card calendar-side">
               <div class="card-head"><h3>Public holidays</h3></div>

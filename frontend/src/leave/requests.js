@@ -2,7 +2,7 @@
 
 import {
   state, $, esc, ico, TYPE_INFO, fmt, fmtDays, hydrate,
-  statusTag, typePill, applicantHTML, initial, toast,
+  statusTag, typePill, leaveTypeName, applicantHTML, initial, toast,
   computeDays, canCancel, isGlobalRole, deptScope,
   openModal, closeModal, modalHead
 } from './core.js';
@@ -37,7 +37,7 @@ export function renderRequests() {
     ? 'No new requests. Apply leave and your pending request will appear here.'
     : 'No past requests yet.';
   $('requestsBody').innerHTML = list.length ? list.map(r =>
-    '<tr><td><b>' + r.id + '</b></td><td>' + typePill(r.type) + '</td><td>' + fmt(r.start) + ' – ' + fmt(r.end) + '</td><td><b>' + fmtDays(r.days) + '</b></td><td class="muted">' + esc(r.submitted) + '</td><td>' + statusTag(r.status) + '</td>' +
+    '<tr><td><b>' + r.id + '</b></td><td>' + typePill(r) + '</td><td>' + fmt(r.start) + ' – ' + fmt(r.end) + '</td><td><b>' + fmtDays(r.days) + '</b></td><td class="muted">' + esc(r.submitted) + '</td><td>' + statusTag(r.status) + '</td>' +
     '<td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" data-action="detail" data-id="' + r.id + '">Details</button> ' +
     ((r.owner === state.me || isGlobalRole()) && ['DRAFT', 'REJECTED'].includes(r.status) ? '<button class="btn ghost sm" data-action="edit" data-id="' + r.id + '">Edit &amp; resubmit</button> ' : '') +
     (canCancel(r) && ['PENDING', 'DRAFT'].includes(r.status) ? '<button class="btn ghost sm" data-action="cancel" data-id="' + r.id + '">Cancel</button>' : '') + '</td></tr>'
@@ -60,9 +60,9 @@ export function requestDetail(id) {
   const c = computeDays(r.start, r.end, r.ss || 'FULL', r.es || 'FULL');
   const daily = c.lines.map(l => '<span class="chip ' + (l.weight ? '' : l.kind) + '">' + fmt(l.date) + ' · ' + (l.weight ? fmtDays(l.weight) + 'd' : '0d · ' + (l.kind === 'ph' ? 'PH' : 'weekend')) + '</span>').join('');
   const applicant = r.applicant || null;
-  const html = modalHead(r.id + ' · ' + TYPE_INFO[r.type].name, false) +
+  const html = modalHead(r.id + ' · ' + leaveTypeName(r), false) +
     '<div class="modal-body">' +
-    '<div style="margin-bottom:14px">' + statusTag(r.status) + ' ' + typePill(r.type) + (TYPE_INFO[r.type].statutory ? ' <span class="tag statutory">Statutory</span>' : ' <span class="tag policy">Policy</span>') + (r.waived ? ' <span class="tag pending">Notice waived</span>' : '') + '</div>' +
+    '<div style="margin-bottom:14px">' + statusTag(r.status) + ' ' + typePill(r) + (TYPE_INFO[r.type].statutory ? ' <span class="tag statutory">Statutory</span>' : ' <span class="tag policy">Policy</span>') + (r.waived ? ' <span class="tag pending">Notice waived</span>' : '') + '</div>' +
     '<div class="lbl">Applicant details <span class="muted tiny">(staff record)</span></div>' + applicantHTML(applicant) +
     '<div class="lbl" style="margin-top:14px">Request</div>' +
     '<div class="detail-grid">' +
@@ -90,7 +90,7 @@ export function cancelRequest(id) {
   const r = state.requests.find(x => x.id === id);
   if (!canCancel(r) || r.status === 'APPROVED') { toast('You can only cancel your own pending requests.', 'bad'); return; }
   openModal(modalHead('Cancel request · ' + id) + '<div class="modal-body">' +
-    '<div class="notice warn">' + ico('alert') + '<div>You are about to cancel this <b>' + TYPE_INFO[r.type].name + '</b> request (' + fmt(r.start) + ' – ' + fmt(r.end) + '). No balance change will occur.</div></div>' +
+    '<div class="notice warn">' + ico('alert') + '<div>You are about to cancel this <b>' + esc(leaveTypeName(r)) + '</b> request (' + fmt(r.start) + ' – ' + fmt(r.end) + '). No balance change will occur.</div></div>' +
     '<div class="field mt16"><label>Reason for cancellation *</label><textarea id="cancelReason" placeholder="e.g. Plans changed"></textarea></div></div>' +
     '<div class="modal-foot"><button class="btn ghost" data-action="close-modal">Keep request</button>' +
     '<button class="btn reject" data-action="cancel-confirm" data-id="' + id + '">' + ico('x') + 'Confirm cancel</button></div>');

@@ -46,7 +46,7 @@ export function renderInbox() {
     return '<div class="card inbox-card"><div class="inbox-top">' +
       '<input type="checkbox" class="inbox-check" data-id="' + r.id + '" style="width:16px;height:16px;margin-top:3px">' +
       '<div class="emp"><div class="av">' + initial(r.owner) + '</div><div><b>' + esc(r.owner) + '</b><span>' + esc(dept) + '</span></div></div>' +
-      '<div class="grow"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + typePill(r.type) + statusTag(r.status) + '</div>' +
+      '<div class="grow"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + typePill(r) + statusTag(r.status) + '</div>' +
       '<div class="inbox-meta"><span>Period <b>' + fmt(r.start) + ' – ' + fmt(r.end) + '</b></span><span>Days <b>' + fmtDays(r.days) + '</b></span>' +
       '<span>Submitted <b>' + esc(r.submitted) + '</b></span><span>Step <b>' + r.step + ' of ' + r.steps.length + '</b></span></div>' +
       '<div class="context">' + ico('info') + '<div><b>' + esc(r.reason) + '</b><br>Balance after approval: <b>' +
@@ -75,7 +75,7 @@ export function reviewRequest(id) {
   if (!canAct(r)) { toast('This request is not in your action queue.', 'bad'); return; }
   const applicant = r.applicant || state.peopleByName[r.owner] || null;
   openModal(modalHead('Review · ' + r.id) + '<div class="modal-body">' +
-    '<div style="margin-bottom:12px">' + typePill(r.type) + ' ' + statusTag(r.status) + '</div>' +
+    '<div style="margin-bottom:12px">' + typePill(r) + ' ' + statusTag(r.status) + '</div>' +
     '<div class="lbl">Applicant details <span class="muted tiny">(staff record)</span></div>' + applicantHTML(applicant) +
     '<div class="lbl" style="margin-top:14px">Request</div>' +
     '<div class="detail-grid"><div><span>Days requested</span><b>' + fmtDays(r.days) + '</b></div>' +

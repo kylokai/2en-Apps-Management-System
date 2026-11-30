@@ -2,7 +2,8 @@
 
 import {
   state, $, esc, ico, TYPE_INFO, allCodes, fmt, fmtDays, iso, TODAY,
-  statusTag, upcomingPH, pendingQueue, isGlobalRole
+  statusTag, upcomingPH, pendingQueue, isGlobalRole,
+  leaveColorKey, leaveColorStyle, leaveTypeLabel
 } from './core.js';
 
 export function renderDashboard() {
@@ -15,9 +16,9 @@ export function renderDashboard() {
     const pct = total ? Math.round(value / total * 100) : 0;
     const hasEnt = ['AL', 'MC', 'PL', 'ML', 'CL', 'HL'].includes(c);
     const meta = hasEnt ? 'of ' + fmtDays(total) + ' days entitlement' : (c === 'RL' ? 'Expires in 6 months' : 'Company benefit');
-    return '<div class="card balance-card"><div class="code">' + c + '</div><div class="name">' + esc(info.name) + '</div>' +
+    return '<div class="card balance-card"><div class="code leave-color-code" data-leave-color="' + esc(leaveColorKey(c)) + '" style="' + leaveColorStyle(c) + '">' + esc(leaveTypeLabel(c)) + '</div><div class="name">' + esc(info.name) + '</div>' +
       '<div class="num">' + fmtDays(value) + '<small> days</small></div>' +
-      '<div class="bar"><i style="width:' + pct + '%;background:' + info.color + '"></i></div>' +
+      '<div class="bar"><i style="--bar-w:' + pct + '%;background:' + info.color + '"></i></div>' +
       '<div class="meta">' + meta + '</div></div>';
   }).join('');
 

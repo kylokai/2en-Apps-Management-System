@@ -102,7 +102,7 @@ export function renderApply() {
     '<div class="sum-line"><span>Balance before</span><b id="sumBefore">—</b></div>' +
     '<div class="sum-line"><span>Balance after approval</span><b id="sumAfter">—</b></div>' +
     '<div class="lbl" style="margin-top:12px">Day-by-day breakdown</div><div class="breakdown" id="sumBreakdown"></div><div id="sumWarnings"></div>';
-  $('policyCard').innerHTML = '<div class="card-head"><h3>Policy check</h3>' + typePill(d.type) + '</div><ul class="policy-list" id="policyList"></ul>' +
+  $('policyCard').innerHTML = '<div class="card-head"><h3>Policy check</h3>' + typePill(d) + '</div><ul class="policy-list" id="policyList"></ul>' +
     '<div class="notice mt16">' + ico('info') + '<div><b>' + info.name + '</b> · ' + info.accrual + '<br><span class="tiny">' + info.carry + ' · ' + (info.paid ? 'Paid' : 'Unpaid') + '</span>' +
     '<br><span class="tiny">Carry-forward: max ' + CARRY_MAX + ' day(s) from last year, usable 1 Jan – 31 Mar only; unused days expire after March.</span></div></div>';
   const del = delegationActive();

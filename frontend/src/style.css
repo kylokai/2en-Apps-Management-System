@@ -73,3 +73,13 @@ table.data tr.clickable:hover{background:var(--royal-50);cursor:pointer}
 }
 .nav-item .nav-caret{margin-left:auto;width:13px;height:13px;transition:transform .16s}
 .nav-item .nav-caret.open{transform:rotate(180deg)}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

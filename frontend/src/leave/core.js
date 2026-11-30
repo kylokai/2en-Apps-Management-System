@@ -18,17 +18,34 @@ export const DEFAULT_BALANCE = { AL: 10, MC: 14, EL: 3, RL: 0, UL: 0, PL: 3, ML:
 export const TODAY = new Date(2026, 10, 17);
 
 export const TYPE_INFO = {
-  AL: { name: 'Annual Leave', ms: 'Cuti Tahunan', color: '#187B99', daysText: '(10d)', substitute: true, statutory: true, notice: 3, negative: false, doc: false, carry: '8 days → 31 Mar', accrual: 'Monthly 1/12', paid: true },
+  AL: { name: 'Annual Leave', ms: 'Cuti Tahunan', color: '#94A3B8', daysText: '(10d)', substitute: true, statutory: true, notice: 3, negative: false, doc: false, carry: '8 days → 31 Mar', accrual: 'Monthly 1/12', paid: true },
   MC: { name: 'Medical Leave', ms: 'Cuti Sakit', color: '#FF7F6E', daysText: '(14d)', substitute: false, statutory: true, notice: 0, negative: false, doc: true, carry: 'Not carried', accrual: 'Service band', paid: true },
   EL: { name: 'Emergency Leave', ms: 'Cuti Kecemasan', color: '#E14B4B', daysText: '', substitute: false, statutory: false, notice: 0, negative: true, doc: false, carry: 'N/A', accrual: 'Company benefit', paid: true },
-  RL: { name: 'Replacement Leave', ms: 'Cuti Ganti', color: '#28A96C', daysText: '', substitute: true, statutory: false, notice: 1, negative: false, doc: false, carry: 'Expire 6 months', accrual: 'PH worked 1:1', paid: true },
-  UL: { name: 'Unpaid Leave', ms: 'Cuti Tanpa Gaji', color: '#60757E', daysText: '', substitute: true, statutory: false, notice: 7, negative: true, doc: false, carry: 'N/A', accrual: 'Discretionary', paid: false },
+  RL: { name: 'Replacement Leave', ms: 'Cuti Ganti', color: '#A855F7', daysText: '', substitute: true, statutory: false, notice: 1, negative: false, doc: false, carry: 'Expire 6 months', accrual: 'PH worked 1:1', paid: true },
+  UL: { name: 'Unpaid Leave', ms: 'Cuti Tanpa Gaji', color: '#EF4444', daysText: '', substitute: true, statutory: false, notice: 7, negative: true, doc: false, carry: 'N/A', accrual: 'Discretionary', paid: false },
   PL: { name: 'Paternity Leave', ms: 'Cuti Bapa', color: '#4C8BF5', daysText: '(3d)', substitute: true, statutory: true, notice: 7, negative: false, doc: true, carry: 'N/A', accrual: 'Per birth', paid: true },
   ML: { name: 'Maternity Leave', ms: 'Cuti Bersalin', color: '#9B6DC6', daysText: '(60d)', substitute: true, statutory: true, notice: 30, negative: false, doc: true, carry: 'N/A', accrual: 'Per birth', paid: true },
   CL: { name: 'Compositional leave', ms: 'Cuti Komposisi', color: '#D68910', daysText: '(3d)', substitute: false, statutory: false, notice: 0, negative: false, doc: false, carry: 'N/A', accrual: 'Company benefit', paid: true },
   HL: { name: 'Hospital Leave', ms: 'Cuti Hospital', color: '#5D6D7E', daysText: '(30d)', substitute: false, statutory: false, notice: 0, negative: false, doc: true, carry: 'N/A', accrual: 'Company benefit', paid: true }
 };
-export const allCodes = () => Object.keys(TYPE_INFO);
+TYPE_INFO.UL.displayCode = 'UPL';
+TYPE_INFO.UPL = Object.assign({}, TYPE_INFO.UL, { displayCode: 'UPL', alias: true });
+TYPE_INFO.UPL_HALF = Object.assign({}, TYPE_INFO.UL, { name: 'Unpaid Leave Halfday', displayCode: 'UPL-HALF', color: '#EC4899', alias: true });
+TYPE_INFO.AL_HALF = Object.assign({}, TYPE_INFO.AL, { name: 'Halfday Annual Leave', displayCode: 'AL-HALF', color: '#F97316', alias: true });
+TYPE_INFO.CF = Object.assign({}, TYPE_INFO.AL, { name: 'Carry Forward Leave', displayCode: 'CF', color: '#22C55E', alias: true });
+TYPE_INFO.IFOS = { name: 'IFOS Helpdesk', ms: 'IFOS Helpdesk', color: '#EAB308', daysText: '', substitute: false, statutory: false, notice: 0, negative: true, doc: false, carry: 'N/A', accrual: 'Helpdesk support', paid: true, displayCode: 'IFOS', alias: true };
+export const allCodes = () => Object.keys(TYPE_INFO).filter(c => !TYPE_INFO[c].alias);
+
+export const LEAVE_COLORS = {
+  UPL: { label: 'UPL', name: 'Unpaid Leave', bg: '#FEE2E2', border: '#EF4444', text: '#991B1B' },
+  UPL_HALF: { label: 'UPL-HALF', name: 'Unpaid Leave Halfday', bg: '#FCE7F3', border: '#EC4899', text: '#9D174D' },
+  AL: { label: 'AL', name: 'Annual Leave', bg: '#FFFFFF', border: '#94A3B8', text: '#1E293B' },
+  AL_HALF: { label: 'AL-HALF', name: 'Halfday Annual Leave', bg: '#FFEDD5', border: '#F97316', text: '#9A3412' },
+  RL: { label: 'RL', name: 'Replacement Leave', bg: '#F3E8FF', border: '#A855F7', text: '#6B21A8' },
+  CF: { label: 'CF', name: 'Carry Forward Leave', bg: '#DCFCE7', border: '#22C55E', text: '#166534' },
+  IFOS: { label: 'IFOS', name: 'IFOS Helpdesk', bg: '#FEF9C3', border: '#EAB308', text: '#854D0E' }
+};
+export const LEAVE_COLOR_ORDER = ['UPL', 'UPL_HALF', 'AL', 'AL_HALF', 'RL', 'CF', 'IFOS'];
 
 /* ---------------------------------------------------------------- state */
 const APP_USER = window.APP_USER || {};
@@ -255,9 +272,59 @@ export function phName(key) {
 export function statusTag(s) {
   return '<span class="tag ' + String(s).toLowerCase() + '">' + esc(s.charAt(0) + s.slice(1).toLowerCase()) + '</span>';
 }
-export function typePill(code) {
-  const i = TYPE_INFO[code];
-  return '<span class="pill" style="background:' + i.color + '18;color:' + i.color + '">' + code + ' · ' + esc(i.name) + '</span>';
+export function leaveColorKey(value) {
+  const r = typeof value === 'string' ? { type: value } : (value || {});
+  const code = String(r.type || r.code || r.c || '').toUpperCase();
+  const name = String(r.name || (TYPE_INFO[code] && TYPE_INFO[code].name) || '').toLowerCase();
+  const sessions = [r.ss, r.start_session, r.startSession, r.es, r.end_session, r.endSession]
+    .map(s => String(s || '').toUpperCase());
+  const days = Number(r.days);
+  const half = (Number.isFinite(days) && days > 0 && days < 1) ||
+    sessions.some(s => s === 'AM' || s === 'PM') || /half.?day/.test(name);
+  if (half && (/UPL|UNPAID/.test(code) || code === 'UL')) return 'UPL_HALF';
+  if (half && (/AL/.test(code) || /annual/.test(name))) return 'AL_HALF';
+  if (/UPL.*HALF|HALF.*UPL|UPLH/.test(code)) return 'UPL_HALF';
+  if (/AL.*HALF|HALF.*AL|HALFAL/.test(code)) return 'AL_HALF';
+  if (code === 'UL' || code === 'UPL' || /unpaid/.test(name)) return 'UPL';
+  if (Number(r.carry_days) > 0 || /carry.?forward/.test(name)) return 'CF';
+  if (code === 'IFOS' || /ifos|helpdesk/.test(name)) return 'IFOS';
+  return code;
+}
+export function leaveColorInfo(value) {
+  const key = leaveColorKey(value);
+  if (LEAVE_COLORS[key]) return Object.assign({ key }, LEAVE_COLORS[key]);
+  const code = typeof value === 'string' ? value : ((value || {}).type || (value || {}).code || (value || {}).c || '');
+  const info = TYPE_INFO[code] || {};
+  return {
+    key: code,
+    label: info.displayCode || code,
+    name: info.name || code,
+    bg: '#EEF2F4',
+    border: info.color || '#94A3B8',
+    text: '#1E293B'
+  };
+}
+export function leaveColorStyle(value) {
+  const i = leaveColorInfo(value);
+  return '--lc-bg:' + i.bg + ';--lc-border:' + i.border + ';--lc-text:' + i.text;
+}
+export function leaveColorDot(value) {
+  const i = leaveColorInfo(value);
+  return '<i class="leave-color-dot" data-leave-color="' + esc(i.key) + '" style="' + leaveColorStyle(i.key) + '"></i>';
+}
+export const leaveTypeLabel = value => leaveColorInfo(value).name;
+export const leaveTypeName = value => leaveColorInfo(value).name;
+export function leaveColorLegendHtml() {
+  return LEAVE_COLOR_ORDER.map(key => {
+    const i = LEAVE_COLORS[key];
+    return '<span><i class="leave-color-dot" data-leave-color="' + esc(key) + '" style="--lc-border:' + i.border + '"></i>' +
+      esc(i.name) + '</span>';
+  }).join('');
+}
+export function typePill(codeOrRequest) {
+  const i = leaveColorInfo(codeOrRequest);
+  return '<span class="pill leave-color" data-leave-color="' + esc(i.key) + '" style="' + leaveColorStyle(i.key) + '">' +
+    esc(i.name) + '</span>';
 }
 export function initial(n) {
   return String(n).split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();

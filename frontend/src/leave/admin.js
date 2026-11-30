@@ -2,7 +2,7 @@
 
 import {
   state, $, esc, ico, TYPE_INFO, ROLE_LABELS, allCodes, fmt, fmtDays, iso, TODAY,
-  typePill, toast, audit, openModal, closeModal, modalHead, deptScope,
+  typePill, leaveColorDot, toast, audit, openModal, closeModal, modalHead, deptScope,
   hydrate, carryInfo, CARRY_MAX
 } from './core.js';
 import { renderAll } from './router.js';
@@ -16,7 +16,7 @@ export function renderLeaveTypes() {
   if (!count) return;
   count.textContent = state.leaveTypes.length + ' types configured';
   $('leaveTypesBody').innerHTML = state.leaveTypes.map(t =>
-    '<tr><td><b>' + t.code + '</b></td><td>' + esc(t.name) + '</td><td>' + fmtDays(t.ent) + ' days</td><td class="muted">' + esc(t.accrual) + '</td>' +
+    '<tr><td><b>' + t.code + '</b> ' + leaveColorDot(t.code) + '</td><td>' + esc(t.name) + '</td><td>' + fmtDays(t.ent) + ' days</td><td class="muted">' + esc(t.accrual) + '</td>' +
     '<td class="muted">' + esc(t.carry) + '</td><td>' + fmtDays(t.notice) + 'd</td>' +
     '<td>' + (t.statutory ? '<span class="tag statutory">Act 265</span>' : '<span class="tag policy">Policy</span>') + ' ' +
     (t.paid ? '<span class="tag yes">Paid</span>' : '<span class="tag no">Unpaid</span>') + '</td>' +
