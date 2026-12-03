@@ -835,8 +835,17 @@ The hamburger in the brand bar minimises the sidebar to 72px; the expand button 
 | Submit claim | Yes | Yes | Yes | **No — read-only** | Yes |
 | Add employee | No | Yes | No | No | No |
 | Upload/download documents | Download only | Upload + download | Download only | Download only | Download only |
+| Payslips | Own payslips in Staff Profile → Statutory & Payroll | Upload + review all in Payslips page and per-profile | Own payslips only (locked on colleague profiles) | Own payslips only (locked on colleague profiles) | Own payslips only |
 
 The Boss is deliberately modelled as the **company owner**, not an employee: `OWNER-0001`, no position / manager / department, no clock-in, no apply-leave and no new claim. The Manager (`EMP-2024-0025`, Lim Wei Jian) is a normal employee who leads the IT team: Aina and Arif report to him, so his directory, attendance and leave-approval scope is limited to those direct reports. HR Admin retains full staff-wide visibility and statutory access.
+
+### 20.7 Payslip records (Vue + Laravel app)
+
+- **HR-only management page** (`Payslips` in the sidebar): one payslip per employee per month, PDF/JPG/PNG up to 10 MB, re-upload keeps a version counter, filter by employee / month / year / name, download and delete.
+- **Employee self-service**: a `Monthly payslips` section inside Staff Profile → Statutory & Payroll lists only that employee's records. Managers, Owner/Boss and Interns see a locked notice when opening someone else's profile.
+- **Server-side enforcement**: login issues a bearer token; `GET/POST/DELETE /api/payslips` and `GET /api/payslips/{id}/download` resolve roles from `user_roles` on every request. Non-HR accounts are silently scoped to their own employee row; direct object access to another person's payslip returns `403`.
+- **Private storage and audit**: files live under `storage/app/private/payslips`, never in the public folder. Uploads, replacements, downloads and deletions are appended to `audit_logs`.
+- **Demo data**: `PayslipSeeder` creates three months (Aug–Oct 2026) for every seeded employee, so both HR review and the staff payroll section are populated immediately.
 
 ### 20.7 What was fixed in this final cleanup
 

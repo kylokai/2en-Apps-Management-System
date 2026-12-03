@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\StaffController;
 use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\ClaimController;
+use App\Http\Controllers\Api\PayslipController;
 
 Route::get('/health', function () {
     return response()->json([
@@ -35,4 +36,11 @@ Route::prefix('attendances')->group(function () {
 
 Route::prefix('claims')->group(function () {
     Route::get('/', [ClaimController::class, 'index']);
+});
+
+Route::prefix('payslips')->group(function () {
+    Route::get('/', [PayslipController::class, 'index']);
+    Route::post('/', [PayslipController::class, 'store']);
+    Route::get('/{id}/download', [PayslipController::class, 'download'])->whereNumber('id');
+    Route::delete('/{id}', [PayslipController::class, 'destroy'])->whereNumber('id');
 });

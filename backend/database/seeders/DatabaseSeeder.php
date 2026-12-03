@@ -147,5 +147,8 @@ class DatabaseSeeder extends Seeder
         foreach ($employees as$emp) {
             DB::table('employees')->updateOrInsert(['id' => $emp['id']],$emp);
         }
+
+        // 5. Demo payslips for every employee (HR can replace them with real files).
+        $this->call(PayslipSeeder::class);
     }
 }

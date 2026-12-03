@@ -7,7 +7,7 @@ const props = defineProps({
   staffList: Array,
   initialMode: { type: String, default: 'profile' },
 });
-const emit = defineEmits(['refreshStaff', 'notify']);
+const emit = defineEmits(['refreshStaff', 'notify', 'open-profile']);
 
 const mode = ref(props.initialMode);
 const selectedId = ref(props.currentUser?.employee?.id || 4);
@@ -59,8 +59,7 @@ async function loadProfile(id) {
 }
 
 function openColleague(id) {
-  mode.value = 'profile';
-  loadProfile(id);
+  emit('open-profile', id);
 }
 
 function openMyProfile() {
