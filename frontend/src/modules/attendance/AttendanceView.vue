@@ -1,31 +1,37 @@
 <template>
-  <div style="display:flex;flex-direction:column;gap:10px">
-    <!-- BAR KAWALAN UTAMA GABUNGAN (PADAT & JIMAT RUANG) -->
-    <div class="card" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px">
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <!-- BAR KAWALAN UTAMA GABUNGAN (LEBIH PADAT) -->
+    <div class="card" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px">
       <!-- Baris 1: Tajuk Ringkas + Kawalan Fail Excel -->
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
-          <h3 style="margin:0;font-size:16px;color:#0f172a">Kehadiran &amp; Log Biometrik (IT &amp; HR)</h3>
-          <span v-if="activeImport" class="pill blue" style="font-size:11px">{{ activeImport.period_label }}</span>
-          <span style="font-size:11.5px;color:#64748b">
-            • {{ filteredAttendLogs.length }} rekod pekerja (Klik nama untuk buka kalendar 1–31 hari)
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:7px">
+          <h3 style="margin:0;font-size:15px;color:#0f172a">Kehadiran &amp; Log Biometrik (IT &amp; HR)</h3>
+          <span v-if="activeImport" class="pill blue" style="font-size:10.5px;padding:2px 8px">{{ activeImport.period_label }}</span>
+          <span style="font-size:11px;color:#64748b">
+            • {{ filteredAttendLogs.length }} rekod pekerja
+            <template v-if="viewMode === 'master_table'">
+              (Klik nama untuk buka Jadual Grid 1–31 Hari)
+            </template>
+            <template v-else>
+              (Klik mana-mana petak tarikh untuk sunting)
+            </template>
           </span>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
           <select
             v-if="imports.length > 0"
             v-model="selectedImportId"
             @change="fetchData(selectedImportId)"
             class="input"
-            style="width:auto;min-width:190px;padding:5px 10px;font-size:12.5px"
+            style="width:auto;min-width:175px;padding:4px 8px;font-size:12px"
           >
             <option v-for="imp in imports" :key="imp.id" :value="imp.id">
               {{ imp.file_name }} ({{ imp.period_label }})
             </option>
           </select>
 
-          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;cursor:pointer;background:#f1f5f9;color:#334155;padding:5px 9px;border-radius:7px">
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;cursor:pointer;background:#f1f5f9;color:#334155;padding:4px 8px;border-radius:6px">
             <input type="checkbox" v-model="overwriteSameMonth" />
             Ganti bulan sama
           </label>
@@ -37,14 +43,14 @@
             style="display:none"
             @change="handleFileUpload"
           />
-          <button class="btn btn-sm btn-primary" :disabled="uploading" @click="$refs.fileInput.click()">
+          <button class="btn btn-sm btn-primary" style="padding:4px 10px;font-size:11.5px" :disabled="uploading" @click="$refs.fileInput.click()">
             {{ uploading ? 'Menyegerak...' : '⬆ Sync Excel' }}
           </button>
 
           <button
             v-if="activeImport"
             class="btn btn-sm"
-            style="color:#b91c1c;border-color:#fecaca;background:#fef2f2;padding:5px 9px"
+            style="color:#b91c1c;border-color:#fecaca;background:#fef2f2;padding:4px 8px;font-size:11.5px"
             @click="deleteImport(activeImport.id)"
           >
             Padam
@@ -52,51 +58,50 @@
         </div>
       </div>
 
-      <!-- Baris 2: Penukar Mod Jadual + Penapis Jabatan + Carian -->
+      <!-- Baris 2: Penukar Mod Jadual + Petunjuk + Penapis -->
       <div
         v-if="activeImport"
-        style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-top:8px;border-top:1px solid #e2e8f0"
+        style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding-top:7px;border-top:1px solid #e2e8f0"
       >
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px">
-          <div style="display:flex;align-items:center;gap:2px;background:#f1f5f9;padding:2px;border-radius:7px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:11px">
+          <div style="display:flex;align-items:center;gap:2px;background:#f1f5f9;padding:2px;border-radius:6px">
             <button
               class="btn btn-sm"
-              style="border:none;padding:4px 10px;font-size:11.5px"
+              style="border:none;padding:3px 9px;font-size:11px"
               :class="{ 'btn-primary': viewMode === 'master_table' }"
               @click="viewMode = 'master_table'"
             >
-              📊 Jadual Semua Staf
+              📊 Ringkasan Semua Staf
             </button>
             <button
               class="btn btn-sm"
-              style="border:none;padding:4px 10px;font-size:11.5px"
-              :class="{ 'btn-primary': viewMode === 'calendar_cards' }"
-              @click="viewMode = 'calendar_cards'"
+              style="border:none;padding:3px 9px;font-size:11px"
+              :class="{ 'btn-primary': viewMode === 'excel_matrix' }"
+              @click="viewMode = 'excel_matrix'"
             >
-              📅 Kalendar 1–31 Hari
+              📋 Jadual Grid Excel (1–31 Hari)
             </button>
           </div>
 
-          <button class="btn btn-sm btn-primary" style="padding:4px 10px;font-size:11.5px" @click="openQuickReviseSelector">
-            ✎ Kemas Kini Lokasi / Log HR
+          <button class="btn btn-sm btn-primary" style="padding:3px 9px;font-size:11px" @click="openQuickReviseSelector">
+            ✎ Kemas Kini Log HR
           </button>
 
-          <template v-if="viewMode === 'calendar_cards'">
-            <span style="color:#64748b;margin-left:4px">Petunjuk:</span>
-            <span class="badge-soft badge-purple">OT Syif 24J</span>
+          <template v-if="viewMode === 'excel_matrix'">
+            <span class="badge-soft badge-purple">OT 24J</span>
             <span class="badge-soft badge-danger">LATE / MIA</span>
             <span class="badge-soft badge-amber">MISSED</span>
             <span class="badge-soft badge-teal">Site / WFA / Cuti</span>
           </template>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
-          <div style="display:flex;align-items:center;gap:2px;background:#f1f5f9;padding:2px;border-radius:7px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px">
+          <div style="display:flex;align-items:center;gap:2px;background:#f1f5f9;padding:2px;border-radius:6px">
             <button
               v-for="deptOpt in ['ALL', 'IT', 'HR']"
               :key="deptOpt"
               class="btn btn-sm"
-              style="border:none;padding:3px 8px;font-size:11.5px"
+              style="border:none;padding:2px 7px;font-size:11px"
               :class="{ 'btn-primary': selectedDept === deptOpt }"
               @click="selectedDept = deptOpt"
             >
@@ -109,7 +114,7 @@
             type="text"
             class="input"
             placeholder="Cari nama / ID..."
-            style="width:170px;padding:4px 9px;font-size:12px"
+            style="width:150px;padding:3px 8px;font-size:11.5px"
           />
         </div>
       </div>
@@ -120,22 +125,22 @@
       v-if="statusMessage"
       class="card"
       :style="{
-        padding: '8px 14px',
+        padding: '6px 12px',
         borderColor: statusError ? '#fca5a5' : '#86efac',
         background: statusError ? '#fef2f2' : '#f0fdf4',
         color: statusError ? '#991b1b' : '#166534',
         fontWeight: '600',
-        fontSize: '12.5px'
+        fontSize: '12px'
       }"
     >
       {{ statusMessage }}
     </div>
 
     <!-- KEADAAN KOSONG -->
-    <div v-if="!loading && !activeImport" class="card" style="text-align:center;padding:42px 20px">
-      <div style="font-size:34px;margin-bottom:8px">📊</div>
+    <div v-if="!loading && !activeImport" class="card" style="text-align:center;padding:38px 20px">
+      <div style="font-size:32px;margin-bottom:6px">📊</div>
       <h4 style="margin:0 0 6px;color:#0f172a">Tiada Rekod Kehadiran Disegerakkan Lagi</h4>
-      <p style="margin:0 0 16px;color:#64748b;max-width:460px;margin-inline:auto;font-size:13px">
+      <p style="margin:0 0 14px;color:#64748b;max-width:440px;margin-inline:auto;font-size:12.5px">
         Klik butang biru <strong>⬆ Sync Excel</strong> di penjuru kanan atas untuk memuat naik fail mesin biometrik terus ke portal.
       </p>
       <button class="btn btn-primary" @click="$refs.fileInput.click()">
@@ -144,24 +149,24 @@
     </div>
 
     <template v-if="activeImport">
-      <!-- PAPARAN 1: JADUAL INDUK SEMUA PEKERJA (SENARAI RINGKASAN BACAAN SAHAJA) -->
-      <div v-if="viewMode === 'master_table'" class="card" style="padding:12px 14px">
+      <!-- PAPARAN 1: RINGKASAN BULANAN SEMUA PEKERJA (SENARAI BACAAN SAHAJA) -->
+      <div v-if="viewMode === 'master_table'" class="card" style="padding:10px 12px">
         <div class="master-table-wrap">
           <table class="master-table">
             <thead>
               <tr>
-                <th style="width:48px;text-align:center">ID</th>
+                <th style="width:44px;text-align:center">ID</th>
                 <th style="text-align:left">Nama Pekerja / Intern</th>
-                <th style="width:82px;text-align:center">Jabatan</th>
-                <th style="width:120px;text-align:center">Kategori Syif</th>
-                <th style="width:74px;text-align:center">Hadir</th>
-                <th style="width:84px;text-align:center">Jumlah Jam</th>
-                <th style="width:100px;text-align:center">OT Bulanan</th>
-                <th style="width:105px;text-align:center">Lewat</th>
-                <th style="width:74px;text-align:center">Lupa Out</th>
-                <th style="width:130px;text-align:center">Site / WFA</th>
-                <th style="width:78px;text-align:center">Cuti / Off</th>
-                <th style="width:58px;text-align:center">MIA</th>
+                <th style="width:76px;text-align:center">Jabatan</th>
+                <th style="width:112px;text-align:center">Kategori Syif</th>
+                <th style="width:68px;text-align:center">Hadir</th>
+                <th style="width:78px;text-align:center">Jumlah Jam</th>
+                <th style="width:94px;text-align:center">OT Bulanan</th>
+                <th style="width:98px;text-align:center">Lewat</th>
+                <th style="width:68px;text-align:center">Lupa Out</th>
+                <th style="width:120px;text-align:center">Site / WFA</th>
+                <th style="width:72px;text-align:center">Cuti / Off</th>
+                <th style="width:52px;text-align:center">MIA</th>
               </tr>
             </thead>
             <tbody>
@@ -180,8 +185,8 @@
                 <td
                   class="cell-name"
                   style="cursor:pointer"
-                  title="Klik untuk buka Kalendar 1–31 Hari staf ini"
-                  @click="focusStaffCalendar(staff)"
+                  title="Klik untuk buka Jadual Grid Excel (1–31 Hari) staf ini"
+                  @click="focusStaffMatrix(staff)"
                 >
                   {{ staff.staff_name }}
                 </td>
@@ -283,7 +288,7 @@
               </tr>
 
               <tr v-if="filteredAttendLogs.length === 0">
-                <td colspan="12" style="text-align:center;padding:24px;color:#64748b">
+                <td colspan="12" style="text-align:center;padding:20px;color:#64748b">
                   Tiada rekod pekerja ditemui untuk carian ini.
                 </td>
               </tr>
@@ -292,135 +297,135 @@
         </div>
       </div>
 
-      <!-- PAPARAN 2: KALENDAR 1-31 HARI TERPERINCI (RUANG SUNTINGAN & PAPARAN PERNYATAAN CATATAN HR) -->
-      <div v-else style="display:flex;flex-direction:column;gap:10px">
-        <div
-          v-for="(staff, sIdx) in filteredAttendLogs"
-          :key="staff.id"
-          class="card staff-calendar-card"
-          :style="{
-            backgroundColor: getPersonTheme(sIdx).bg,
-            borderLeft: '5px solid ' + getPersonTheme(sIdx).border
-          }"
-        >
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(148,163,184,0.3)">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
-              <span class="badge-soft badge-blue">ID: {{ staff.device_user_id }}</span>
-              <strong style="font-size:14px;color:#0f172a;text-transform:uppercase">{{ staff.staff_name }}</strong>
-
-              <select
-                :value="staff.department"
-                @change="updateStaffDepartment(staff, $event.target.value)"
-                class="dept-select"
-              >
-                <option value="IT">Dept: IT</option>
-                <option value="HR">Dept: HR</option>
-              </select>
-
-              <span
-                v-if="staff.summary_data?.ot_eligible"
-                class="badge-soft badge-purple"
-              >
-                Syif 24J • Layak OT
-              </span>
-              <span v-else class="badge-soft badge-neutral">
-                Pejabat 9–6 • Tiada OT
-              </span>
-            </div>
-
-            <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:11.5px">
-              <span class="badge-soft badge-green">Hadir: {{ staff.summary_data?.calc_present_days ?? 0 }}h</span>
-              <span class="badge-soft badge-blue">Jam: {{ staff.summary_data?.calc_total_hours ?? '00:00' }}</span>
-              <span
-                v-if="staff.summary_data?.ot_eligible"
-                class="badge-soft badge-purple"
-              >
-                OT: {{ staff.summary_data?.calc_ot_hours ?? '0j 00m' }} ({{ staff.summary_data?.calc_ot_days ?? 0 }}h)
-              </span>
-              <span
-                v-if="(staff.summary_data?.calc_late_days ?? 0) > 0"
-                class="badge-soft badge-danger"
-              >
-                Lewat: {{ staff.summary_data.calc_late_days }}x ({{ staff.summary_data.calc_late_mins }}m)
-              </span>
-              <span v-if="(staff.summary_data?.calc_missing_out ?? 0) > 0" class="badge-soft badge-amber">
-                Lupa Out: {{ staff.summary_data.calc_missing_out }}h
-              </span>
-            </div>
-          </div>
-
-          <table class="data" style="min-width:1420px;text-align:center;border:1px solid #cbd5e1;background:#ffffff">
+      <!-- PAPARAN 2: JADUAL GRID EXCEL PADAT (BERHENTI TEPAT PADA KOLUM 31, TANPA SKROL MENEGAK DALAMAN) -->
+      <div v-else class="card" style="padding:8px 10px">
+        <div class="excel-matrix-wrap">
+          <table class="excel-matrix">
             <thead>
               <tr>
+                <th class="sticky-col-id sticky-top-header">ID</th>
+                <th class="sticky-col-name sticky-top-header">Nama Pekerja</th>
+                <th class="sticky-top-header" style="min-width:46px;max-width:46px">Dept</th>
                 <th
-                  v-for="d in staff.days_data"
-                  :key="'h-' + d.day"
-                  style="text-align:center;padding:5px 3px;border-right:1px solid #e2e8f0;min-width:48px;font-size:11.5px;background:#f8fafc;color:#334155"
+                  v-for="dayNum in 31"
+                  :key="'mh-' + dayNum"
+                  class="sticky-top-header day-header"
                 >
-                  {{ d.day }}
+                  {{ dayNum }}
                 </th>
               </tr>
             </thead>
             <tbody>
-              <tr>
+              <tr
+                v-for="(staff, sIdx) in filteredAttendLogs"
+                :key="'row-' + staff.id"
+              >
+                <!-- Kolum Kiri Melekat: ID -->
+                <td
+                  class="sticky-col-id"
+                  :style="{
+                    backgroundColor: getPersonTheme(sIdx).bg,
+                    borderLeft: '3px solid ' + getPersonTheme(sIdx).border
+                  }"
+                >
+                  {{ staff.device_user_id }}
+                </td>
+
+                <!-- Kolum Kiri Melekat: Nama & Jenis Syif -->
+                <td
+                  class="sticky-col-name"
+                  :style="{ backgroundColor: getPersonTheme(sIdx).bg }"
+                >
+                  <div style="font-weight:800;color:#0f172a;text-transform:uppercase;font-size:10.5px;line-height:1.15">
+                    {{ staff.staff_name }}
+                  </div>
+                  <div style="margin-top:1px">
+                    <span
+                      v-if="staff.summary_data?.ot_eligible"
+                      style="font-size:8px;font-weight:700;color:#6d28d9"
+                    >
+                      Syif 24J
+                    </span>
+                    <span v-else style="font-size:8px;color:#64748b">
+                      9–6
+                    </span>
+                  </div>
+                </td>
+
+                <!-- Jabatan -->
+                <td
+                  style="text-align:center;padding:2px"
+                  :style="{ backgroundColor: getPersonTheme(sIdx).bg }"
+                >
+                  <select
+                    :value="staff.department"
+                    @change="updateStaffDepartment(staff, $event.target.value)"
+                    class="dept-select-mini"
+                  >
+                    <option value="IT">IT</option>
+                    <option value="HR">HR</option>
+                  </select>
+                </td>
+
+                <!-- Sel 1 hingga 31 Hari (Padat) -->
                 <td
                   v-for="d in staff.days_data"
-                  :key="'c-' + d.day"
-                  @click="openReviseModal(staff, d)"
-                  style="padding:5px 3px;border-right:1px solid #e2e8f0;vertical-align:top;font-size:11px;line-height:1.3;cursor:pointer;max-width:72px"
+                  :key="'mc-' + staff.id + '-' + d.day"
+                  class="matrix-day-cell"
                   :style="cellBgStyle(d)"
                   :title="cellTooltip(d)"
+                  @click="openReviseModal(staff, d)"
                 >
-                  <div v-if="d.is_revised" style="font-size:9px;font-weight:800;color:#0f766e">✎ REV</div>
+                  <div v-if="d.is_revised" style="font-size:7px;font-weight:800;color:#0f766e;line-height:1">✎REV</div>
 
                   <template v-if="d.in || d.out">
                     <div
                       v-if="shortShiftBadge(d.shift)"
-                      style="font-size:8px;font-weight:800;opacity:0.9;margin-bottom:1px"
+                      style="font-size:7px;font-weight:800;opacity:0.85;line-height:1.05"
                     >
-                      [{{ shortShiftBadge(d.shift) }}]
+                      {{ shortShiftBadge(d.shift) }}
                     </div>
-                    <div style="font-weight:700;font-family:monospace">
+                    <div style="font-weight:700;font-family:monospace;font-size:9.5px;line-height:1.1">
                       {{ d.in || '--:--' }}
                     </div>
-                    <div style="font-weight:600;font-family:monospace;opacity:0.9">
-                      {{ d.out || 'MISSED' }}
+                    <div style="font-weight:600;font-family:monospace;font-size:9.5px;opacity:0.9;line-height:1.1">
+                      {{ d.out || 'MISS' }}
                     </div>
                     <div
                       v-if="(d.ot_minutes || 0) > 0"
-                      style="font-size:8px;font-weight:800;color:#6d28d9;margin-top:2px;background:rgba(255,255,255,0.85);border-radius:4px;padding:1px 2px"
+                      style="font-size:7px;font-weight:800;color:#6d28d9;line-height:1.05"
                     >
-                      OT +{{ d.ot_label }}
+                      +{{ d.ot_label }}
                     </div>
                     <div
                       v-else-if="d.is_late"
-                      style="font-size:8px;font-weight:800;color:#b91c1c;margin-top:2px"
+                      style="font-size:7px;font-weight:800;color:#b91c1c;line-height:1.05"
                     >
-                      LATE +{{ d.late_minutes }}m
-                    </div>
-                    <div
-                      v-else-if="(d.punch_count || 0) > 2"
-                      style="font-size:8px;opacity:0.75;margin-top:2px"
-                    >
-                      ({{ d.punch_count }}x log)
+                      +{{ d.late_minutes }}m
                     </div>
                   </template>
 
                   <template v-else-if="d.shift && !['OFF', 'C'].includes(d.shift)">
-                    <div style="font-weight:700;font-size:9.5px;padding:3px 1px 1px;line-height:1.15">
+                    <div style="font-weight:700;font-size:8.5px;padding:1px 0;line-height:1.1">
                       {{ shortEmptyShiftLabel(d.shift) }}
                     </div>
                   </template>
 
-                  <span v-else style="color:#94a3b8;font-size:10px">{{ d.shift === 'C' ? 'C' : '+' }}</span>
+                  <span v-else style="color:#94a3b8;font-size:9px">{{ d.shift === 'C' ? 'C' : '+' }}</span>
 
                   <!-- PAPAR PERNYATAAN CATATAN HR TERUS DALAM PETAK -->
                   <div
                     v-if="d.remark"
-                    style="font-size:8.5px;font-weight:700;color:#1e293b;background:rgba(255,255,255,0.85);border:1px solid rgba(148,163,184,0.4);border-radius:4px;padding:1px 3px;margin-top:3px;white-space:normal;word-break:break-word;line-height:1.15"
+                    style="font-size:7.5px;font-weight:700;color:#1e293b;background:rgba(255,255,255,0.88);border:1px solid rgba(148,163,184,0.45);border-radius:3px;padding:0 2px;margin-top:2px;white-space:normal;word-break:break-word;line-height:1.05"
                   >
                     {{ d.remark }}
                   </div>
+                </td>
+              </tr>
+
+              <tr v-if="filteredAttendLogs.length === 0">
+                <td colspan="34" style="text-align:center;padding:20px;color:#64748b">
+                  Tiada rekod pekerja ditemui untuk carian ini.
                 </td>
               </tr>
             </tbody>
@@ -665,9 +670,9 @@ const updateStaffDepartment = async (staff, newDept) => {
   }
 };
 
-const focusStaffCalendar = (staff) => {
+const focusStaffMatrix = (staff) => {
   searchQuery.value = staff.staff_name;
-  viewMode.value = 'calendar_cards';
+  viewMode.value = 'excel_matrix';
 };
 
 const openReviseModal = (staff, dayObj) => {
@@ -808,11 +813,11 @@ const shortShiftBadge = (shift) => {
 const shortEmptyShiftLabel = (shift) => {
   const s = String(shift || '').trim();
   const u = s.toUpperCase();
-  if (u === 'CLIENTSITE') return 'Client Site';
-  if (u === 'HQ OFFICE') return 'HQ Office';
-  if (u === 'BPH SITE') return 'BPH Site';
-  if (u === 'SPRM SITE') return 'SPRM Site';
-  if (u === 'JPS OFFICE') return 'JPS Office';
+  if (u === 'CLIENTSITE') return 'Client';
+  if (u === 'HQ OFFICE') return 'HQ';
+  if (u === 'BPH SITE') return 'BPH';
+  if (u === 'SPRM SITE') return 'SPRM';
+  if (u === 'JPS OFFICE') return 'JPS';
   return s;
 };
 
@@ -856,33 +861,34 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* JADUAL INDUK RINGKASAN (TANPA SKROL MENEGAK DALAMAN) */
 .master-table-wrap {
   width: 100%;
   overflow-x: auto;
   border: 1px solid #cbd5e1;
-  border-radius: 9px;
+  border-radius: 8px;
   background: #ffffff;
 }
 
 .master-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .master-table th {
   background: #f1f5f9;
   color: #1e293b;
   font-weight: 700;
-  padding: 8px 8px;
+  padding: 6px 7px;
   border-bottom: 2px solid #cbd5e1;
   border-right: 1px solid #e2e8f0;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 .master-table td {
-  padding: 7px 8px;
+  padding: 5px 7px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.28);
   border-right: 1px solid rgba(148, 163, 184, 0.18);
   white-space: nowrap;
@@ -892,6 +898,96 @@ onMounted(() => {
 
 .master-table tbody tr:hover td {
   filter: brightness(0.965);
+}
+
+/* JADUAL GRID EXCEL PADAT (COMPACT MATRIX 1-31 HARI, TANPA SKROL MENEGAK DALAMAN) */
+.excel-matrix-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.excel-matrix {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 10px;
+  width: max-content;
+}
+
+.excel-matrix th,
+.excel-matrix td {
+  border-right: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.sticky-top-header {
+  background: #f1f5f9;
+  color: #1e293b;
+  font-weight: 800;
+  padding: 4px 2px;
+  text-align: center;
+  border-bottom: 2px solid #94a3b8 !important;
+  font-size: 10.5px;
+}
+
+.day-header {
+  width: 38px;
+  min-width: 38px;
+  max-width: 38px;
+}
+
+.sticky-col-id {
+  position: sticky;
+  left: 0;
+  z-index: 12;
+  width: 32px;
+  min-width: 32px;
+  max-width: 32px;
+  text-align: center;
+  font-weight: 700;
+  color: #475569;
+  padding: 3px 2px;
+  font-size: 10px;
+}
+
+.sticky-col-name {
+  position: sticky;
+  left: 32px;
+  z-index: 12;
+  width: 105px;
+  min-width: 105px;
+  max-width: 105px;
+  text-align: left;
+  padding: 3px 6px;
+  border-right: 2px solid #94a3b8 !important;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.sticky-col-id.sticky-top-header,
+.sticky-col-name.sticky-top-header {
+  z-index: 25;
+  background: #e2e8f0;
+}
+
+.matrix-day-cell {
+  width: 38px;
+  min-width: 38px;
+  max-width: 48px;
+  padding: 2px 1px;
+  text-align: center;
+  vertical-align: middle;
+  cursor: pointer;
+  line-height: 1.1;
+  transition: filter 0.12s ease;
+}
+
+.matrix-day-cell:hover {
+  filter: brightness(0.93);
+  outline: 1.5px solid #3b82f6;
+  outline-offset: -1.5px;
 }
 
 .cell-id {
@@ -925,22 +1021,33 @@ onMounted(() => {
 }
 
 .dept-select {
-  padding: 2px 6px;
+  padding: 2px 5px;
   font-size: 11px;
   font-weight: 700;
   color: #334155;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.9);
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   cursor: pointer;
 }
 
+.dept-select-mini {
+  padding: 1px 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
 .badge-soft {
   display: inline-block;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 6px;
+  padding: 1px 5px;
+  border-radius: 5px;
   white-space: nowrap;
 }
 
@@ -984,10 +1091,5 @@ onMounted(() => {
   background: #fef2f2;
   color: #b91c1c;
   border: 1px solid #fee2e2;
-}
-
-.staff-calendar-card {
-  padding: 12px 14px;
-  overflow-x: auto;
 }
 </style>
