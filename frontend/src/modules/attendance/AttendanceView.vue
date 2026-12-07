@@ -8,7 +8,7 @@
           <h3 style="margin:0;font-size:16px;color:#0f172a">Kehadiran &amp; Log Biometrik (IT &amp; HR)</h3>
           <span v-if="activeImport" class="pill blue" style="font-size:11px">{{ activeImport.period_label }}</span>
           <span style="font-size:11.5px;color:#64748b">
-            • {{ filteredAttendLogs.length }} rekod pekerja (Klik nama untuk kalendar / klik angka untuk sunting)
+            • {{ filteredAttendLogs.length }} rekod pekerja (Klik nama untuk buka kalendar 1–31 hari)
           </span>
         </div>
 
@@ -144,7 +144,7 @@
     </div>
 
     <template v-if="activeImport">
-      <!-- PAPARAN 1: JADUAL INDUK SEMUA PEKERJA (12 KOLUM PENUH SKRIN) -->
+      <!-- PAPARAN 1: JADUAL INDUK SEMUA PEKERJA (SENARAI RINGKASAN BACAAN SAHAJA) -->
       <div v-if="viewMode === 'master_table'" class="card" style="padding:12px 14px">
         <div class="master-table-wrap">
           <table class="master-table">
@@ -209,29 +209,15 @@
                   </span>
                 </td>
 
-                <td
-                  class="cell-num clickable-cell"
-                  style="font-weight:700;color:#15803d"
-                  title="Klik untuk sunting rekod staf ini"
-                  @click="openReviseModal(staff, staff.days_data?.[0] || { day: 1 })"
-                >
+                <td class="cell-num" style="font-weight:700;color:#15803d">
                   {{ staff.summary_data?.calc_present_days ?? 0 }} hari
                 </td>
 
-                <td
-                  class="cell-num clickable-cell"
-                  style="font-weight:700;color:#0f172a"
-                  title="Klik untuk sunting rekod staf ini"
-                  @click="openReviseModal(staff, staff.days_data?.[0] || { day: 1 })"
-                >
+                <td class="cell-num" style="font-weight:700;color:#0f172a">
                   {{ staff.summary_data?.calc_total_hours ?? '00:00' }}
                 </td>
 
-                <td
-                  class="cell-num clickable-cell"
-                  title="Klik untuk sunting OT staf ini"
-                  @click="openReviseModal(staff, staff.days_data?.[0] || { day: 1 })"
-                >
+                <td class="cell-num">
                   <span
                     v-if="staff.summary_data?.ot_eligible && (staff.summary_data?.calc_ot_days ?? 0) > 0"
                     style="font-weight:700;color:#6d28d9"
@@ -242,11 +228,7 @@
                   <span v-else class="num-zero">—</span>
                 </td>
 
-                <td
-                  class="cell-num clickable-cell"
-                  title="Klik untuk semak / betulkan lewat"
-                  @click="openReviseModal(staff, staff.days_data?.[0] || { day: 1 })"
-                >
+                <td class="cell-num">
                   <span
                     v-if="(staff.summary_data?.calc_late_days ?? 0) > 0"
                     style="font-weight:700;color:#b91c1c"
@@ -256,11 +238,7 @@
                   <span v-else class="num-zero">0</span>
                 </td>
 
-                <td
-                  class="cell-num clickable-cell"
-                  title="Klik untuk semak / betulkan lupa clock-out"
-                  @click="openReviseModal(staff, staff.days_data?.[0] || { day: 1 })"
-                >
+                <td class="cell-num">
                   <span
                     v-if="(staff.summary_data?.calc_missing_out ?? 0) > 0"
                     style="font-weight:700;color:#b45309"
@@ -271,9 +249,8 @@
                 </td>
 
                 <td
-                  class="cell-num clickable-cell"
-                  :title="countSpecialDays(staff).siteSummary || 'Klik untuk kemaskini lokasi Site / WFA'"
-                  @click="openReviseModal(staff, staff.days_data?.[0] || { day: 1 })"
+                  class="cell-num"
+                  :title="countSpecialDays(staff).siteSummary || ''"
                 >
                   <span
                     v-if="countSpecialDays(staff).siteOrWfa > 0"
@@ -284,11 +261,7 @@
                   <span v-else class="num-zero">0</span>
                 </td>
 
-                <td
-                  class="cell-num clickable-cell"
-                  title="Klik untuk kemaskini Cuti / Off Day"
-                  @click="openReviseModal(staff, staff.days_data?.[0] || { day: 1 })"
-                >
+                <td class="cell-num">
                   <span
                     v-if="countSpecialDays(staff).leaveOrOff > 0"
                     style="font-weight:600;color:#334155"
@@ -298,11 +271,7 @@
                   <span v-else class="num-zero">0</span>
                 </td>
 
-                <td
-                  class="cell-num clickable-cell"
-                  title="Klik untuk kemaskini status MIA"
-                  @click="openReviseModal(staff, staff.days_data?.[0] || { day: 1 })"
-                >
+                <td class="cell-num">
                   <span
                     v-if="countSpecialDays(staff).mia > 0"
                     style="font-weight:700;color:#b91c1c"
@@ -323,7 +292,7 @@
         </div>
       </div>
 
-      <!-- PAPARAN 2: KALENDAR 1-31 HARI TERPERINCI (DENGAN PAPARAN PERNYATAAN CATATAN HR) -->
+      <!-- PAPARAN 2: KALENDAR 1-31 HARI TERPERINCI (RUANG SUNTINGAN & PAPARAN PERNYATAAN CATATAN HR) -->
       <div v-else style="display:flex;flex-direction:column;gap:10px">
         <div
           v-for="(staff, sIdx) in filteredAttendLogs"
@@ -948,10 +917,6 @@ onMounted(() => {
 .cell-num {
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-.clickable-cell {
-  cursor: pointer;
 }
 
 .num-zero {
