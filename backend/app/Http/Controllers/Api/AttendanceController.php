@@ -126,7 +126,27 @@ class AttendanceController extends Controller
         }
     }
 
-    private function evaluateDayPunches(array $times, ?string $manualStatus = null, bool $isRevised = false, ?string $remark = null): array
+    private function formatDurationLabel(int $mins): string
+    {
+        if ($mins <= 0) {
+            return '0j 00m';
+        }
+        return sprintf('%dj %02dm', intdiv($mins, 60), $mins % 60);
+    }
+
+    private function getScheduledMinutesForShift(string $shiftType): int
+    {
+        $upper = strtoupper(trim($shiftType));
+        if ($upper === 'OT') {
+            return 0; // Seluruh tempoh kerja pada hari OT roster dikira sebagai OT
+        }
+        if (str_starts_with($upper, 'A') || str_starts_with($upper, 'B')) {
+            return 720; // Syif A (0900-2100), B (2100-0900), BA, BB = 12 jam berjadual
+        }
+        return 540; // Syif N (0900-1800) = 9 jam berjadual
+    }
+
+    private function evaluateDayPunches(array $times, ?string $manualStatus = null, bool $isRevised = false, ?string $remark = null, bool $otEligible = false): array
     {
         $cleanTimes = array_values(array_unique(array_filter(array_map(function ($t) {
             $t = trim((string) $t);
@@ -137,31 +157,16 @@ class AttendanceController extends Controller
 
         $inTime = $cleanTimes[0] ?? null;
         $outTime = count($cleanTimes) > 1 ? $cleanTimes[count($cleanTimes) - 1] : null;
-        $shiftType = $manualStatus ?: 'OFF';
+        $nonWorkingCodes = ['LEAVE', 'AL', 'MC', 'EL', 'WFH', 'WFA', 'CLIENTSITE', 'HQ OFFICE', 'BPH SITE', 'SPRM SITE', 'JPS OFFICE', 'OFF', 'C', 'MIA'];
+
+        $shiftType = $manualStatus ?: 'C';
         $durationMinutes = 0;
         $otMinutes = 0;
         $lateMinutes = 0;
         $isLate = false;
 
-        if ($inTime && !in_array($manualStatus, ['LEAVE', 'MC', 'EL', 'WFH', 'OFF'])) {
-            try {
-                $tIn = Carbon::createFromFormat('H:i', $inTime);
-                $firstHour = (int) explode(':', $inTime)[0];
-                if ($firstHour >= 6 && $firstHour < 18) {
-                    $cutoff = Carbon::createFromFormat('H:i', '09:00');
-                    if ($tIn->greaterThan($cutoff)) {
-                        $lateMinutes = $cutoff->diffInMinutes($tIn);
-                        $isLate = true;
-                    }
-                }
-            } catch (\Throwable $e) {
-            }
-        }
-
-        if ($manualStatus && in_array($manualStatus, ['LEAVE', 'MC', 'EL', 'WFH', 'OFF'])) {
-            $shiftType = $manualStatus;
-            $isLate = false;
-            $lateMinutes = 0;
+        if ($manualStatus && in_array(strtoupper(trim($manualStatus)), $nonWorkingCodes)) {
+            $shiftType = trim($manualStatus);
         } elseif ($inTime && $outTime) {
             try {
                 $t1 = Carbon::createFromFormat('H:i', $inTime);
@@ -174,18 +179,45 @@ class AttendanceController extends Controller
 
                 if ($manualStatus) {
                     $shiftType = $manualStatus;
-                } elseif ($durationMinutes > 540) {
-                    $otMinutes = $durationMinutes - 540;
-                    $shiftType = ($firstHour >= 18 || $firstHour < 6) ? 'B (12H)' : 'A (12H)';
+                } elseif ($otEligible && $durationMinutes >= 660) {
+                    $shiftType = ($firstHour >= 18 || $firstHour < 6) ? 'B (2100-0900)' : 'A (0900-2100)';
                 } else {
-                    $shiftType = 'N (Normal)';
+                    $shiftType = 'N (0900-1800)';
+                }
+
+                // Kira lewat berdasarkan permulaan syif (09:00 bagi siang/normal, 21:00 bagi syif malam)
+                $upperShift = strtoupper($shiftType);
+                if ($upperShift !== 'OT') {
+                    if ($otEligible && str_starts_with($upperShift, 'B') && $firstHour >= 18) {
+                        $cutoff = Carbon::createFromFormat('H:i', '21:00');
+                        if ($t1->greaterThan($cutoff)) {
+                            $lateMinutes = $cutoff->diffInMinutes($t1);
+                            $isLate = true;
+                        }
+                    } elseif ($firstHour >= 6 && $firstHour < 18) {
+                        $cutoff = Carbon::createFromFormat('H:i', '09:00');
+                        if ($t1->greaterThan($cutoff)) {
+                            $lateMinutes = $cutoff->diffInMinutes($t1);
+                            $isLate = true;
+                        }
+                    }
+                }
+
+                // Kira OT hanya untuk staf yang layak OT (JPS / 24J) mengikut jadual roster
+                if ($otEligible) {
+                    $schedMins = $this->getScheduledMinutesForShift($shiftType);
+                    if ($durationMinutes > $schedMins) {
+                        $otMinutes = $durationMinutes - $schedMins;
+                    }
                 }
             } catch (\Throwable $e) {
                 $shiftType = 'LOGGED';
             }
         } elseif ($inTime && !$outTime) {
             $firstHour = (int) explode(':', $inTime)[0];
-            $shiftType = $manualStatus ?: (($firstHour >= 18 || $firstHour < 6) ? 'B (Night)' : 'MISSING OUT');
+            $shiftType = $manualStatus ?: (($otEligible && ($firstHour >= 18 || $firstHour < 6)) ? 'B (Night)' : 'MISSING OUT');
+        } elseif ($manualStatus) {
+            $shiftType = $manualStatus;
         }
 
         return [
@@ -196,6 +228,7 @@ class AttendanceController extends Controller
             'shift' => $shiftType,
             'minutes' => $durationMinutes,
             'ot_minutes' => $otMinutes,
+            'ot_label' => $otMinutes > 0 ? $this->formatDurationLabel($otMinutes) : '',
             'is_late' => $isLate,
             'late_minutes' => $lateMinutes,
             'hours' => round($durationMinutes / 60, 2),
@@ -204,36 +237,67 @@ class AttendanceController extends Controller
         ];
     }
 
-    private function recalculateStaffSummary(array $days, array $existingSummary = []): array
+    private function recalculateStaffSummary(array &$days, array $existingSummary = [], ?bool $forceOtEligible = null): array
     {
+        $otEligible = $forceOtEligible !== null
+            ? $forceOtEligible
+            : (bool) ($existingSummary['ot_eligible'] ?? false);
+
+        $nonWorkingCodes = ['LEAVE', 'AL', 'MC', 'EL', 'WFH', 'WFA', 'CLIENTSITE', 'HQ OFFICE', 'BPH SITE', 'SPRM SITE', 'JPS OFFICE', 'OFF', 'C', 'MIA'];
+        $remoteOrSitePresentCodes = ['WFH', 'WFA', 'CLIENTSITE', 'HQ OFFICE', 'BPH SITE', 'SPRM SITE', 'JPS OFFICE'];
         $presentDays = 0;
         $totalMins = 0;
         $otMins = 0;
+        $otDays = 0;
         $missingCount = 0;
         $lateDays = 0;
         $totalLateMins = 0;
 
-        foreach ($days as $d) {
-            if (!empty($d['in']) || in_array($d['shift'] ?? '', ['WFH'])) {
+        foreach ($days as &$d) {
+            $dur = (int) ($d['minutes'] ?? 0);
+            $shiftCode = strtoupper(trim((string) ($d['shift'] ?? '')));
+
+            if ($otEligible && $dur > 0 && !in_array($shiftCode, $nonWorkingCodes)) {
+                $schedMins = $this->getScheduledMinutesForShift($shiftCode);
+                if ($dur > $schedMins) {
+                    $d['ot_minutes'] = $dur - $schedMins;
+                    $d['ot_label'] = $this->formatDurationLabel($d['ot_minutes']);
+                } else {
+                    $d['ot_minutes'] = 0;
+                    $d['ot_label'] = '';
+                }
+            } else {
+                $d['ot_minutes'] = 0;
+                $d['ot_label'] = '';
+            }
+
+            if (!empty($d['in']) || in_array($shiftCode, $remoteOrSitePresentCodes)) {
                 $presentDays++;
             }
-            if (($d['shift'] ?? '') === 'MISSING OUT') {
+            if ($shiftCode === 'MISSING OUT') {
                 $missingCount++;
             }
             if (!empty($d['is_late'])) {
                 $lateDays++;
                 $totalLateMins += (int) ($d['late_minutes'] ?? 0);
             }
-            $totalMins += (int) ($d['minutes'] ?? 0);
-            $otMins += (int) ($d['ot_minutes'] ?? 0);
+            if (($d['ot_minutes'] ?? 0) > 0) {
+                $otDays++;
+                $otMins += (int) $d['ot_minutes'];
+            }
+            $totalMins += $dur;
         }
+        unset($d);
 
+        $existingSummary['ot_eligible'] = $otEligible;
         $existingSummary['calc_present_days'] = $presentDays;
         $existingSummary['calc_missing_out'] = $missingCount;
         $existingSummary['calc_late_days'] = $lateDays;
         $existingSummary['calc_late_mins'] = $totalLateMins;
+        $existingSummary['calc_ot_days'] = $otDays;
+        $existingSummary['calc_ot_mins'] = $otMins;
         $existingSummary['calc_total_hours'] = sprintf('%02d:%02d', intdiv($totalMins, 60), $totalMins % 60);
-        $existingSummary['calc_ot_hours'] = sprintf('%02d:%02d', intdiv($otMins, 60), $otMins % 60);
+        $existingSummary['calc_ot_hours'] = $this->formatDurationLabel($otMins);
 
         return $existingSummary;
     }
@@ -253,6 +317,8 @@ class AttendanceController extends Controller
             if (!in_array($ext, ['xls', 'xlsx', 'csv'])) {
                 return response()->json(['status' => 'error', 'message' => 'Format fail tidak disokong.'], 422);
             }
+
+            $isOps24hFile = (bool) preg_match('/\b(jps|jpn|ifos|ops|shift|24h)\b/i', $fileName);
 
             $spreadsheet = $this->loadBiometricSpreadsheet($file->getPathname(), $ext);
             $sheetNames = $spreadsheet->getSheetNames();
@@ -329,12 +395,15 @@ class AttendanceController extends Controller
                                 }
                             }
 
+                            $staffOtEligible = $isOps24hFile || (bool) preg_match('/\b(jps|jpn|ifos|ops)\b/i', $rawDept . ' ' . $staffName);
+
                             $dayHeaderRow = ($r > 0) ? $rawRows[$r - 1] : [];
                             $punchRow = ($r + 1 < $totalRows) ? $rawRows[$r + 1] : [];
                             $nextCol0 = isset($punchRow[0]) ? trim((string) $punchRow[0]) : '';
                             $hasPunches = ($nextCol0 !== '1');
 
                             $days = [];
+
                             for ($c = 0; $c < 31; $c++) {
                                 $dayNum = isset($dayHeaderRow[$c]) && is_numeric($dayHeaderRow[$c])
                                     ? (int) $dayHeaderRow[$c]
@@ -347,13 +416,13 @@ class AttendanceController extends Controller
                                 $rawCell = ($hasPunches && isset($punchRow[$c])) ? trim((string) $punchRow[$c]) : '';
                                 $times = preg_split('/\r\n|\r|\n|\s+/', $rawCell) ?: [];
 
-                                $eval = $this->evaluateDayPunches($times);
+                                $eval = $this->evaluateDayPunches($times, null, false, null, $staffOtEligible);
                                 $eval['day'] = $dayNum;
                                 $eval['raw'] = $rawCell;
                                 $days[] = $eval;
                             }
 
-                            $baseSummary = $this->recalculateStaffSummary($days, $summaryMap[$deviceId] ?? []);
+                            $baseSummary = $this->recalculateStaffSummary($days, $summaryMap[$deviceId] ?? [], $staffOtEligible);
 
                             $parsedLogs[] = [
                                 'device_user_id' => $deviceId,
@@ -396,8 +465,13 @@ class AttendanceController extends Controller
                     $prevStaff = $oldLogs->get($log['device_user_id']);
                     $finalDept = $prevStaff ? $prevStaff->department : $log['department'];
                     $mergedDays = $log['days_data'];
+                    $prevOtFlag = null;
 
                     if ($prevStaff) {
+                        $prevSummary = json_decode($prevStaff->summary_data, true) ?? [];
+                        if (array_key_exists('ot_eligible', $prevSummary)) {
+                            $prevOtFlag = (bool) $prevSummary['ot_eligible'];
+                        }
                         $prevDays = collect(json_decode($prevStaff->days_data, true) ?? [])->keyBy('day');
                         foreach ($mergedDays as &$newDay) {
                             $oldDay = $prevDays->get($newDay['day']);
@@ -408,7 +482,11 @@ class AttendanceController extends Controller
                         unset($newDay);
                     }
 
-                    $finalSummary = $this->recalculateStaffSummary($mergedDays, $log['summary_data']);
+                    $finalSummary = $this->recalculateStaffSummary(
+                        $mergedDays,
+                        $log['summary_data'],
+                        $prevOtFlag ?? (bool) ($log['summary_data']['ot_eligible'] ?? false)
+                    );
 
                     DB::table('attendance_logs')->insert([
                         'import_id' => $importId,
@@ -457,7 +535,7 @@ class AttendanceController extends Controller
 
             $msg = $isOverwritten
                 ? "Data tempoh ({$finalPeriod}) telah dikemas kini (Overwrite) dan semakan manual HR sedia ada dikekalkan!"
-                : "Fail Excel ({$finalPeriod}) berjaya diimport! Rekod HQ telah ditapis kepada Earliest In & Last Out.";
+                : "Fail Excel ({$finalPeriod}) berjaya diimport! Rekod telah ditapis kepada Earliest In & Last Out.";
 
             return response()->json([
                 'status' => 'success',
@@ -488,12 +566,20 @@ class AttendanceController extends Controller
             $daysData = json_decode($log->days_data, true) ?? [];
             $summaryData = json_decode($log->summary_data, true) ?? [];
 
+            $otEligible = $request->has('ot_eligible')
+                ? filter_var($request->input('ot_eligible'), FILTER_VALIDATE_BOOLEAN)
+                : (bool) ($summaryData['ot_eligible'] ?? false);
+
             if ($request->has('day')) {
                 $targetDay = (int) $request->input('day');
                 $clockIn = trim((string) $request->input('clock_in', ''));
                 $clockOut = trim((string) $request->input('clock_out', ''));
                 $manualStatus = trim((string) $request->input('status', ''));
                 $remark = trim((string) $request->input('remark', ''));
+
+                if (strtoupper($manualStatus) === 'OT') {
+                    $otEligible = true;
+                }
 
                 foreach ($daysData as &$d) {
                     if ((int) $d['day'] === $targetDay) {
@@ -509,7 +595,8 @@ class AttendanceController extends Controller
                             $newTimes,
                             $manualStatus !== '' ? $manualStatus : null,
                             true,
-                            $remark
+                            $remark,
+                            $otEligible
                         );
                         $eval['day'] = $targetDay;
                         $eval['raw'] = $d['raw'] ?? '';
@@ -520,7 +607,7 @@ class AttendanceController extends Controller
                 unset($d);
             }
 
-            $updatedSummary = $this->recalculateStaffSummary($daysData, $summaryData);
+            $updatedSummary = $this->recalculateStaffSummary($daysData, $summaryData, $otEligible);
 
             DB::table('attendance_logs')
                 ->where('id', $logId)

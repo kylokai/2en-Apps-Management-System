@@ -48,6 +48,7 @@ async function signIn() {
   try {
     const res = await api.post('/login', { email: loginEmail.value, password: loginPass.value });
     currentUser.value = res.data.user;
+    localStorage.setItem('auth_email', currentUser.value.email);
     activeView.value = 'dashboard';
     await loadSystemData();
     notify(`Selamat datang, ${currentUser.value.employee?.full_name || currentUser.value.email}!`);
@@ -57,7 +58,9 @@ async function signIn() {
 }
 
 function signOut() {
+  localStorage.removeItem('auth_email');
   currentUser.value = null;
+  activeView.value = 'dashboard';
 }
 
 function toggleDark() {
@@ -75,7 +78,7 @@ onMounted(loadSystemData);
 </script>
 
 <template>
-  <!-- SKRIN 1: LOG MASUK EMEL (REKA BENTUK ZIYAD) -->
+  <!-- SKRIN 1: LOG MASUK EMEL -->
   <div v-if="!currentUser" style="display:flex;min-height:100vh">
     <div style="width:44%;background:linear-gradient(155deg,#12265E,#173A8A 55%,#2456C7);color:#fff;padding:48px;display:flex;flex-direction:column;justify-content:space-between">
       <div style="display:flex;align-items:center;gap:12px">
@@ -124,7 +127,7 @@ onMounted(loadSystemData);
     </div>
   </div>
 
-  <!-- SKRIN 2: RUANG KERJA UTAMA (SIDEBAR ROYAL BLUE + 4 MODUL) -->
+  <!-- SKRIN 2: RUANG KERJA UTAMA -->
   <div v-else style="display:flex;min-height:100vh">
     <aside :style="{ width: sidebarMin ? '72px' : '250px' }" style="background:var(--sidebar-bg);color:#fff;display:flex;flex-direction:column;transition:width .2s;flex-shrink:0">
       <div style="height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.14)">
@@ -140,7 +143,7 @@ onMounted(loadSystemData);
 
       <nav style="flex:1;padding:14px 10px;display:flex;flex-direction:column;gap:4px">
         <button class="nav-btn" :class="{ active: activeView === 'dashboard' }" @click="activeView = 'dashboard'">▦ <span v-if="!sidebarMin">Dashboard</span></button>
-        <button class="nav-btn" :class="{ active: activeView === 'attendance' }" @click="activeView = 'attendance'">◷ <span v-if="!sidebarMin">{{ isBoss ? 'Staff Attendance' : 'Attendance' }}</span></button>
+        <button v-if="isHR" class="nav-btn" :class="{ active: activeView === 'attendance' }" @click="activeView = 'attendance'">◷ <span v-if="!sidebarMin">Attendance</span></button>
         <button class="nav-btn" :class="{ active: activeView === 'leave' }" @click="activeView = 'leave'">▤ <span v-if="!sidebarMin">{{ isBoss ? 'Leave Requests' : 'Leave Application' }}</span></button>
         <button class="nav-btn" :class="{ active: activeView === 'claim' }" @click="activeView = 'claim'">▧ <span v-if="!sidebarMin">Claim</span></button>
         <button v-if="canSeeDirectory" class="nav-btn" :class="{ active: activeView === 'directory' }" @click="activeView = 'directory'">☰ <span v-if="!sidebarMin">{{ isManager ? 'Team Directory' : 'Staff Directory' }}</span></button>
@@ -178,11 +181,11 @@ onMounted(loadSystemData);
           </div>
           <div class="card">
             <h3 style="margin-top:0">Akses Pantas Modul Pasukan</h3>
-            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+            <div :style="{ display: 'grid', gridTemplateColumns: isHR ? 'repeat(4,1fr)' : 'repeat(3,1fr)', gap: '12px' }">
               <button class="btn" style="justify-content:center;padding:18px" @click="activeView = 'profile'">1. Staff Profile</button>
               <button class="btn" style="justify-content:center;padding:18px" @click="activeView = 'leave'">2. Leave</button>
-              <button class="btn" style="justify-content:center;padding:18px" @click="activeView = 'attendance'">3. Attendance</button>
-              <button class="btn" style="justify-content:center;padding:18px" @click="activeView = 'claim'">4. Claim</button>
+              <button v-if="isHR" class="btn" style="justify-content:center;padding:18px" @click="activeView = 'attendance'">3. Attendance</button>
+              <button class="btn" style="justify-content:center;padding:18px" @click="activeView = 'claim'">{{ isHR ? '4. Claim' : '3. Claim' }}</button>
             </div>
           </div>
         </div>
@@ -196,7 +199,7 @@ onMounted(loadSystemData);
           @notify="notify"
         />
         <LeaveView v-else-if="activeView === 'leave'" />
-        <AttendanceView v-else-if="activeView === 'attendance'" />
+        <AttendanceView v-else-if="activeView === 'attendance' && isHR" />
         <ClaimView v-else-if="activeView === 'claim'" />
       </main>
     </div>
