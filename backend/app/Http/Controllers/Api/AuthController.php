@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 
 class AuthController extends Controller
 {
@@ -50,7 +51,9 @@ class AuthController extends Controller
         $authUser->tokens()->delete();
         $token = $authUser->createToken('hr-workspace')->plainTextToken;
 
-        DB::table('user_accounts')->where('id', $user->id)->update(['last_login_at' => now()]);
+        if (Schema::hasColumn('user_accounts', 'last_login_at')) {
+            DB::table('user_accounts')->where('id', $user->id)->update(['last_login_at' => now()]);
+        }
 
         return response()->json([
             'status' => 'success',
