@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
 use App\Models\Position;
+use App\Services\LeaveMailer;
 use Carbon\Carbon;
 use DateTime;
 use Illuminate\Http\Request;
@@ -30,6 +31,10 @@ class LeaveController extends Controller
     ];
 
     private const SUBSTITUTE_TYPES = ['AL', 'RL', 'UL', 'PL', 'ML'];
+
+    public function __construct(private readonly LeaveMailer $leaveMailer)
+    {
+    }
 
     public function bootstrap(Request $request): array
     {
@@ -94,6 +99,7 @@ class LeaveController extends Controller
             'waived' => 'sometimes|boolean',
             'save_draft' => 'sometimes|boolean',
             'edit_id' => 'sometimes|string|nullable|max:30',
+            'approver_manager_id' => 'sometimes|nullable|string|max:50',
         ]);
 
         if ($request->hasFile('file')) {
@@ -165,8 +171,13 @@ class LeaveController extends Controller
         $carryYear = null;
         if ($type === 'AL' && ! $saveDraft) {
             $availableCarry = $this->carryAvailable($applicant, $start);
-            $balance = $this->balanceForType($applicant, 'AL');
-            if ($days > $balance + $availableCarry) {
+            $snapshot = $this->annualLeaveSnapshot($applicant);
+            if ($snapshot['probation']) {
+                throw ValidationException::withMessages([
+                    'type' => 'Annual Leave accrues from month 7 of service. Probation staff cannot apply for Annual Leave yet.',
+                ]);
+            }
+            if ($days > $snapshot['available'] + $availableCarry) {
                 throw ValidationException::withMessages([
                     'days' => 'Insufficient Annual Leave balance. Carry-forward (max 2 days) can only be used for leave starting 1 Jan - 31 Mar.',
                 ]);
@@ -177,7 +188,51 @@ class LeaveController extends Controller
             }
         }
 
-        $steps = $this->buildSteps($this->roleFor($applicant), $needsSubstitute, $handover, (string) ($applicant->manager?->full_name ?? ''));
+        $applicantRole = $this->roleFor($applicant);
+        $needsManagerStep = in_array($applicantRole, ['staff', 'intern', 'hr_admin'], true);
+
+        $approverValue = trim((string) ($request->input('approver_manager_id') ?? ''));
+        $approverManager = null;
+        if ($approverValue !== '') {
+            $approverManager = $this->employeeByStaffId($approverValue);
+            if (! $approverManager && ctype_digit($approverValue)) {
+                $approverManager = Employee::with(['department', 'position', 'branch', 'manager'])
+                    ->whereNull('deleted_at')->where('id', (int) $approverValue)->first();
+            }
+            if (! $approverManager) {
+                $approverManager = $this->employeeByName($approverValue);
+            }
+            if (! $approverManager || $this->roleFor($approverManager) !== 'manager') {
+                throw ValidationException::withMessages([
+                    'approver_manager_id' => 'Select a valid Approving Manager (a department manager).',
+                ]);
+            }
+        }
+        if ($needsManagerStep && ! $approverManager && ! $saveDraft) {
+            throw ValidationException::withMessages([
+                'approver_manager_id' => 'Please select an Approving Manager.',
+            ]);
+        }
+        if (! $approverManager && $old && $old->approver_manager_id) {
+            $approverManager = Employee::with(['department', 'position', 'branch', 'manager'])
+                ->whereNull('deleted_at')->where('id', (int) $old->approver_manager_id)->first();
+        }
+
+        $rejectedByHr = $old
+            && $old->status === 'REJECTED'
+            && (string) $old->rejected_by_role === 'hr_admin'
+            && $old->manager_approved_at !== null;
+
+        $managerName = (string) ($approverManager?->full_name ?? ($applicant->manager?->full_name ?? ''));
+        $steps = $this->buildSteps($applicantRole, $needsSubstitute, $handover, $managerName);
+        if ($rejectedByHr) {
+            foreach ($steps as $stepIndex => $step) {
+                if (($step['role'] ?? '') === 'manager') {
+                    $steps[$stepIndex]['status'] = 'approved';
+                    $steps[$stepIndex]['timeline_status'] = 'ok';
+                }
+            }
+        }
         $currentStep = $this->firstPendingStep($steps);
         $short = now()->format('d M H:i');
         $timeline = [[
@@ -202,6 +257,7 @@ class LeaveController extends Controller
         $attributes = [
             'employee_id' => (int) $applicant->id,
             'handover_employee_id' => $handoverEmployee ? (int) $handoverEmployee->id : null,
+            'approver_manager_id' => $approverManager ? (int) $approverManager->id : null,
             'owner_staff_id' => $ownerStaffId,
             'owner_name' => $ownerName,
             'department_code' => $departmentCode,
@@ -221,6 +277,8 @@ class LeaveController extends Controller
             'current_step' => $currentStep,
             'steps_json' => $steps,
             'timeline_json' => $timeline,
+            'manager_approved_at' => $rejectedByHr ? ($old->manager_approved_at ?? now()) : null,
+            'rejected_by_role' => null,
             'submitted_at' => now(),
         ];
 
@@ -240,11 +298,58 @@ class LeaveController extends Controller
         if (! $saveDraft) {
             $this->notifyLeaveStep($saved, 'New approval request');
             $this->notifySubstitute($saved, 'assigned');
+
+            [$mailRecipient, $mailLabel] = $this->submissionMailRecipient(
+                $saved,
+                $applicantRole,
+                $rejectedByHr,
+                $approverManager
+            );
+            $this->leaveMailer->sendSubmitted($saved, $mailRecipient, $mailLabel, $old !== null);
         }
 
         return $this->bundle($employee, $people, [
             'request' => $this->mapLeaveRequest($saved, $people),
         ]);
+    }
+
+    /**
+     * Resolve who should receive the "new / re-application" email.
+     *
+     * @return array{0: ?Employee, 1: string}
+     */
+    private function submissionMailRecipient(
+        LeaveRequest $leaveRequest,
+        string $applicantRole,
+        bool $rejectedByHr,
+        ?Employee $approverManager
+    ): array {
+        if ($applicantRole === 'manager') {
+            return [$this->recipientForStep(['role' => 'boss'], $leaveRequest), 'Boss'];
+        }
+
+        if ($rejectedByHr) {
+            return [$this->recipientForStep(['role' => 'hr_admin'], $leaveRequest), 'HR Admin'];
+        }
+
+        if ($approverManager) {
+            return [$approverManager, 'Department Manager'];
+        }
+
+        $steps = is_array($leaveRequest->steps_json) ? $leaveRequest->steps_json : [];
+        $step = $steps[(int) $leaveRequest->current_step - 1] ?? null;
+        if (! is_array($step)) {
+            return [null, 'Approver'];
+        }
+
+        $label = match ((string) ($step['role'] ?? '')) {
+            'boss' => 'Boss',
+            'hr_admin' => 'HR Admin',
+            'manager' => 'Department Manager',
+            default => 'Approver',
+        };
+
+        return [$this->recipientForStep($step, $leaveRequest), $label];
     }
 
     public function decide(Request $request, string $id): array
@@ -466,9 +571,12 @@ class LeaveController extends Controller
         $currentStep = (int) $leaveRequest->current_step;
         $index = $currentStep - 1;
         $stepName = (string) ($steps[$index]['name'] ?? 'Approver');
+        $stepRole = (string) ($steps[$index]['role'] ?? '');
         $status = (string) $leaveRequest->status;
         $ledgerNote = ['note' => '', 'carry' => 0];
         $carryDaysActual = round((float) $leaveRequest->carry_days, 1);
+        $managerApprovedAt = $leaveRequest->manager_approved_at;
+        $rejectedByRole = $leaveRequest->rejected_by_role;
 
         if ($decision === 'clarify') {
             $steps[$index]['status'] = 'pending';
@@ -476,8 +584,12 @@ class LeaveController extends Controller
         } elseif ($decision === 'reject') {
             $steps[$index]['status'] = 'rejected';
             $status = 'REJECTED';
+            $rejectedByRole = $role;
         } else {
             $steps[$index]['status'] = 'approved';
+            if ($stepRole === 'manager') {
+                $managerApprovedAt = now();
+            }
             if ($currentStep < count($steps)) {
                 $currentStep++;
                 $steps[$currentStep - 1]['status'] = 'pending';
@@ -495,7 +607,7 @@ class LeaveController extends Controller
             'note' => $remark !== '' ? $remark : ($decision === 'approve' ? 'Approved' : '—'),
         ];
 
-        DB::transaction(function () use ($leaveRequest, $status, $currentStep, $steps, $timeline, &$ledgerNote, &$carryDaysActual) {
+        DB::transaction(function () use ($leaveRequest, $status, $currentStep, $steps, $timeline, $managerApprovedAt, $rejectedByRole, &$ledgerNote, &$carryDaysActual) {
             if ($status === 'APPROVED') {
                 $ledgerNote = $this->debitLeaveBalance($leaveRequest);
                 $carryDaysActual = round((float) $ledgerNote['carry'], 1);
@@ -505,6 +617,8 @@ class LeaveController extends Controller
             $leaveRequest->steps_json = $steps;
             $leaveRequest->timeline_json = $timeline;
             $leaveRequest->carry_days = $carryDaysActual;
+            $leaveRequest->manager_approved_at = $managerApprovedAt;
+            $leaveRequest->rejected_by_role = $rejectedByRole;
             $leaveRequest->save();
         });
 
@@ -523,6 +637,19 @@ class LeaveController extends Controller
         } else {
             $this->notifyLeaveStep($saved, 'Approval request advanced');
         }
+
+        $applicant = $saved->employee ?: $this->employeeByStaffId((string) $saved->owner_staff_id);
+        $applicantRole = $applicant ? $this->roleFor($applicant) : 'staff';
+        $this->leaveMailer->sendDecision(
+            $saved,
+            $employee,
+            $this->roleLabelFor($role),
+            $applicantRole,
+            $decision,
+            $status,
+            $remark,
+            $stepRole
+        );
 
         return $this->bundle($employee, $people, [
             'request' => $this->mapLeaveRequest($saved, $people),
@@ -584,6 +711,9 @@ class LeaveController extends Controller
     private function mapPerson(Employee $employee, array $rolesByUser): array
     {
         $role = $this->roleFor($employee, $rolesByUser);
+        $al = $this->annualLeaveSnapshot($employee);
+        $balances = is_array($employee->balance_json) ? $employee->balance_json : $this->defaultBalances();
+        $balances['AL'] = $al['available'];
         $address = array_filter([
             $employee->address_1,
             $employee->address_2,
@@ -600,8 +730,13 @@ class LeaveController extends Controller
             'station' => (string) ($employee->branch?->name ?? ''),
             'phone' => (string) ($employee->phone ?? ''),
             'address' => implode(', ', $address),
-            'balance_json' => is_array($employee->balance_json) ? $employee->balance_json : $this->defaultBalances(),
+            'balance_json' => $balances,
             'carry_json' => is_array($employee->carry_json) ? $employee->carry_json : ['from_year' => 0, 'days' => 0, 'used' => 0],
+            'probation' => $al['probation'],
+            'months_of_service' => $al['months_of_service'],
+            'al_accrued' => $al['accrued'],
+            'al_used' => $al['used'],
+            'al_pending' => $al['pending'],
             'department_code' => (string) ($employee->department?->code ?? ''),
             'department_name' => (string) ($employee->department?->name ?? ''),
             'department_sort' => (int) ($employee->department_id ?? 0),
@@ -773,6 +908,9 @@ class LeaveController extends Controller
             'step' => (int) $leaveRequest->current_step,
             'submitted' => $leaveRequest->submitted_at?->format('d M Y, H:i') ?? '',
             'dept' => (string) ($leaveRequest->department_code ?? ''),
+            'approver_manager_id' => $leaveRequest->approver_manager_id !== null ? (int) $leaveRequest->approver_manager_id : null,
+            'manager_approved_at' => $leaveRequest->manager_approved_at?->format('d M Y, H:i') ?? '',
+            'rejected_by_role' => (string) ($leaveRequest->rejected_by_role ?? ''),
             'steps' => $steps,
             'timeline' => $timeline,
             'applicant' => $people[$leaveRequest->owner_staff_id] ?? null,
@@ -1021,6 +1159,17 @@ class LeaveController extends Controller
         };
     }
 
+    private function roleLabelFor(string $role): string
+    {
+        return match ($role) {
+            'boss' => 'Boss',
+            'hr_admin' => 'HR Admin',
+            'manager' => 'Department Manager',
+            'intern' => 'Intern',
+            default => 'Staff',
+        };
+    }
+
     private function assertHolidayAdmin(Employee $employee): void
     {
         if (! in_array($this->roleFor($employee), ['hr_admin', 'boss'], true)) {
@@ -1040,8 +1189,14 @@ class LeaveController extends Controller
         if (! is_array($step) || ($step['role'] ?? '') !== $role) {
             return false;
         }
-        if ($role === 'manager' && (string) $leaveRequest->department_code !== $this->departmentCodeFor($employee)) {
-            return false;
+        if ($role === 'manager') {
+            if ($leaveRequest->approver_manager_id !== null) {
+                if ((int) $employee->id !== (int) $leaveRequest->approver_manager_id) {
+                    return false;
+                }
+            } elseif ((string) $leaveRequest->department_code !== $this->departmentCodeFor($employee)) {
+                return false;
+            }
         }
 
         return true;
@@ -1235,6 +1390,56 @@ class LeaveController extends Controller
         return max(0, round((float) $carry['days'] - (float) $carry['used'], 1));
     }
 
+    private function annualLeaveSnapshot(Employee $employee): array
+    {
+        $asOf = Carbon::now();
+        $hire = $employee->hire_date ? Carbon::parse($employee->hire_date) : null;
+        $months = 0;
+        $probation = false;
+        $accrued = 0.0;
+
+        if ($hire) {
+            $probationEnd = $hire->copy()->addMonthsNoOverflow(6);
+            $months = (int) floor($hire->diffInMonths($asOf));
+            $probation = $asOf->lt($probationEnd);
+            if (! $probation) {
+                $accruedMonths = (int) floor($probationEnd->diffInMonths($asOf)) + 1;
+                $accrued = (float) min(10, max(0, $accruedMonths));
+            }
+        }
+
+        $used = 0.0;
+        $pending = 0.0;
+        if ($employee->id) {
+            $yearStart = $asOf->copy()->startOfYear()->format('Y-m-d');
+            $yearEnd = $asOf->copy()->endOfYear()->format('Y-m-d');
+            $rows = LeaveRequest::where('employee_id', (int) $employee->id)
+                ->where('type', 'AL')
+                ->whereIn('status', ['APPROVED', 'PENDING'])
+                ->whereBetween('start_date', [$yearStart, $yearEnd])
+                ->get(['status', 'days']);
+
+            foreach ($rows as $row) {
+                if ($row->status === 'APPROVED') {
+                    $used += (float) $row->days;
+                } elseif ($row->status === 'PENDING') {
+                    $pending += (float) $row->days;
+                }
+            }
+        }
+
+        $available = max(0, round($accrued - $used - $pending, 1));
+
+        return [
+            'months_of_service' => $months,
+            'probation' => $probation,
+            'accrued' => $accrued,
+            'used' => round($used, 1),
+            'pending' => round($pending, 1),
+            'available' => $available,
+        ];
+    }
+
     private function debitLeaveBalance(LeaveRequest $leaveRequest): array
     {
         $type = (string) $leaveRequest->type;
@@ -1261,11 +1466,16 @@ class LeaveController extends Controller
         }
 
         $fromBalance = round($days - $carryUsed, 1);
-        $next = round((float) ($balances[$type] ?? 0) - $fromBalance, 1);
-        $balances[$type] = $next == floor($next) ? (int) $next : $next;
-        $employee->balance_json = $balances;
-        $employee->carry_json = $carry;
-        $employee->save();
+        if ($type === 'AL') {
+            $employee->carry_json = $carry;
+            $employee->save();
+        } else {
+            $next = round((float) ($balances[$type] ?? 0) - $fromBalance, 1);
+            $balances[$type] = $next == floor($next) ? (int) $next : $next;
+            $employee->balance_json = $balances;
+            $employee->carry_json = $carry;
+            $employee->save();
+        }
 
         $note = $this->formatDays($days).' day(s) debited from ledger';
         if ($carryUsed > 0) {
@@ -1297,10 +1507,15 @@ class LeaveController extends Controller
         }
 
         $next = round((float) ($balances[$type] ?? 0) + ($days - $carryUsed), 1);
-        $balances[$type] = $next == floor($next) ? (int) $next : $next;
-        $employee->balance_json = $balances;
-        $employee->carry_json = $carry;
-        $employee->save();
+        if ($type === 'AL') {
+            $employee->carry_json = $carry;
+            $employee->save();
+        } else {
+            $balances[$type] = $next == floor($next) ? (int) $next : $next;
+            $employee->balance_json = $balances;
+            $employee->carry_json = $carry;
+            $employee->save();
+        }
 
         $note = $this->formatDays($days).' day(s) reversed to ledger';
         if ($carryUsed > 0) {

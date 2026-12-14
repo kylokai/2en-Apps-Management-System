@@ -70,6 +70,7 @@ export function requestDetail(id) {
       '<div><span>Total days</span><b>' + fmtDays(r.days) + ' day(s)</b></div>' +
       '<div><span>Start / end session</span><b>' + (r.ss === 'FULL' ? 'Full day' : r.ss === 'AM' ? 'Morning (0.5)' : 'Afternoon (0.5)') + ' → ' + (r.es === 'FULL' ? 'Full day' : r.es === 'AM' ? 'Morning (0.5)' : 'Afternoon (0.5)') + '</b></div>' +
       '<div><span>Handover</span><b>' + esc(r.handover || '—') + '</b></div>' +
+      '<div><span>Approving manager</span><b>' + esc((state.people.find(p => String(p.id) === String(r.approver_manager_id)) || {}).full_name || '—') + '</b></div>' +
       '<div><span>Document</span><b>' + esc(r.file || '—') + '</b></div>' +
       '<div><span>Submitted</span><b>' + esc(r.submitted) + '</b></div>' +
       '<div><span>Workflow</span><b>' + (r.steps.length === 1 ? 'Single approval step' : 'Sequential · ' + r.steps.length + ' steps') + '</b></div>' +

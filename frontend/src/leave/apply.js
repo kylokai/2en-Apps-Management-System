@@ -11,14 +11,62 @@ import { submitLeaveRequest } from './api.js';
 
 let submitting = false;
 
+function currentPerson() {
+  return state.peopleByName[state.me] || state.user || {};
+}
+
+function isProbation() {
+  return !!currentPerson().probation;
+}
+
+function managerList() {
+  return state.people.filter(p => p.role === 'manager');
+}
+
+function managerNameFor(id) {
+  const hit = state.people.find(p => String(p.id) === String(id));
+  return hit ? hit.full_name : '';
+}
+
 export function renderTypeGrid() {
+  const probation = isProbation();
   $('typeGrid').innerHTML = allCodes().map(c => {
     const i = TYPE_INFO[c];
     const bal = (state.balances[state.me] || {})[c] || 0;
-    const meta = c === 'UL' ? 'Unpaid' : fmtDays(bal) + ' days left';
-    return '<button class="type-card ' + (state.draft.type === c ? 'on' : '') + '" data-action="pick-type" data-type="' + c + '" title="' + esc(i.name) + (i.substitute ? ' — substitute required' : '') + '">' +
+    const locked = c === 'AL' && probation;
+    const meta = locked ? 'Probation — from month 7' : (c === 'UL' ? 'Unpaid' : fmtDays(bal) + ' days left');
+    return '<button class="type-card ' + (state.draft.type === c ? 'on' : '') + (locked ? ' disabled' : '') + '" data-action="pick-type" data-type="' + c + '"' + (locked ? ' disabled' : '') + ' title="' + esc(i.name) + (locked ? ' — locked during probation' : (i.substitute ? ' — substitute required' : '')) + '">' +
       '<span class="tc">' + c + '</span><span class="tn">' + esc(i.name) + '</span><span class="tb">' + meta + '</span></button>';
   }).join('');
+}
+
+export function renderApprover() {
+  const sel = $('applyApprover');
+  if (!sel) return;
+  const role = state.role;
+  const required = ['staff', 'intern', 'hr_admin'].includes(role);
+  const managers = managerList();
+  const d = state.draft;
+
+  if (!d.approverManager) {
+    const own = managers.find(p => p.full_name === state.user.manager_name);
+    if (own) d.approverManager = String(own.id);
+  }
+
+  sel.innerHTML = '<option value="">— Select approving manager —</option>' +
+    managers.map(p => '<option value="' + esc(p.id) + '"' + (String(d.approverManager) === String(p.id) ? ' selected' : '') + '>' +
+      esc(p.full_name) + (p.department_code ? ' · ' + esc(p.department_code) : '') + '</option>').join('');
+  sel.disabled = !required;
+  const hint = $('approverHint');
+  if (hint) {
+    hint.textContent = required
+      ? 'Required — this manager reviews your request first.'
+      : 'Not used: your approval route goes to ' + (role === 'manager' ? 'the Boss' : 'HR Admin') + '.';
+  }
+}
+
+function requireApprover() {
+  return ['staff', 'intern', 'hr_admin'].includes(state.role);
 }
 
 export function renderHandover() {
@@ -59,6 +107,7 @@ export function updateApply() {
   if (carryUsed > 0) warn += '<div class="notice warn" style="margin-top:8px">' + ico('info') + '<div><b>' + fmtDays(carryUsed) + ' day(s) from carry-forward ' + carry.from_year + '</b> — usable only until 31 Mar ' + carry.to_year + '. Any unused days are then gone.</div></div>';
   if (after < 0 && !info.negative) warn += '<div class="notice err" style="margin-top:8px">' + ico('alert') + '<div>Insufficient balance — ' + d.type + ' does not allow a negative balance.</div></div>';
   if (c.days % 0.5 !== 0) warn += '<div class="notice err" style="margin-top:8px">Invalid half-day calculation.</div>';
+  if (d.type === 'AL' && isProbation()) warn += '<div class="notice err" style="margin-top:8px">' + ico('alert') + '<div>Annual Leave is unavailable during probation — it accrues from month 7 of service.</div></div>';
   $('sumWarnings').innerHTML = warn;
 
   const need = info.notice ? workingDaysUntil(d.start) : 0;
@@ -68,6 +117,7 @@ export function updateApply() {
   const policy = [
     ['Notice period', d.waived ? 'WAIVED by authorised approver' : (info.notice ? info.notice + ' working days advance' + (d.start ? ' (' + need + ' available)' : '') : (d.type === 'EL' ? 'Post-approval allowed (24h)' : 'No minimum')), noticeOk],
     ['Substitute', info.substitute ? (d.handover ? 'Found — ' + d.handover + ' assigned before approval' : 'Required — find a substitute before approval') : 'Not required for this leave type', !info.substitute || !!d.handover],
+    ['Approving manager', requireApprover() ? (d.approverManager ? 'Selected — ' + (managerNameFor(d.approverManager) || 'manager') : 'Required — select a department manager') : 'Not required for your role', !requireApprover() || !!d.approverManager],
     ['Balance', d.type === 'UL' ? 'Unpaid — discretionary' : fmtDays(available) + ' days available' + (usableCarry ? ' (incl. ' + fmtDays(usableCarry) + ' carry)' : ''), !info.negative ? after >= 0 : true],
     ['Carry-forward', d.type !== 'AL'
       ? 'Only Annual Leave can use carried days'
@@ -89,6 +139,7 @@ export function updateApply() {
 export function renderApply() {
   renderTypeGrid();
   renderHandover();
+  renderApprover();
   const d = state.draft;
   if (d.start) $('applyStart').value = d.start;
   if (d.end) $('applyEnd').value = d.end;
@@ -121,6 +172,8 @@ export function validateApply() {
   if (info.notice && !d.waived && d.start && workingDaysUntil(d.start) < info.notice) errs.push('Notice period of ' + info.notice + ' working days is not met. Ask HR for a waiver.');
   if (info.doc && c.days > 3 && !d.file) errs.push('Supporting document is required for ' + fmtDays(c.days) + ' days of ' + d.type + '.');
   if (info.substitute && !d.handover) errs.push('Find a substitute (handover colleague) for ' + d.type + ' before approval.');
+  if (requireApprover() && !d.approverManager) errs.push('Please select an Approving Manager.');
+  if (d.type === 'AL' && isProbation()) errs.push('Annual Leave is unavailable during probation — it accrues from month 7 of service.');
   if (!info.negative) {
     const bal = (state.balances[state.me] || {})[d.type] || 0;
     const carry = d.type === 'AL' ? carryInfo(d.start) : null;
@@ -135,19 +188,20 @@ export function validateApply() {
 /* Build the approval chain from the logged-in user's role. */
 export function approvalSteps(needsSub, handover, days) {
   const steps = [];
+  const approverName = managerNameFor(state.draft.approverManager) || state.user.manager_name || 'Manager';
   if (needsSub) steps.push({ name: handover ? 'Substitute · ' + handover : 'Find substitute', role: 'staff', status: handover ? 'approved' : 'pending' });
   switch (state.user.role) {
     case 'manager':
       steps.push({ name: 'Boss', role: 'boss', status: 'pending' }); // Only dept managers go to Boss
       break;
     case 'hr_admin':
-      steps.push({ name: 'Department Manager · ' + (state.user.manager_name || 'Manager'), role: 'manager', status: 'pending' });
+      steps.push({ name: 'Department Manager · ' + approverName, role: 'manager', status: 'pending' });
       break;
     case 'boss':
       steps.push({ name: 'HR Admin (record & finalisation)', role: 'hr_admin', status: 'pending' });
       break;
     default:
-      steps.push({ name: 'Department Manager · ' + (state.user.manager_name || 'Manager'), role: 'manager', status: 'pending' });
+      steps.push({ name: 'Department Manager · ' + approverName, role: 'manager', status: 'pending' });
       steps.push({ name: 'HR Admin', role: 'hr_admin', status: 'pending' });
   }
   return steps;
@@ -180,6 +234,7 @@ export async function submitLeave(saveDraft) {
       waived: !!d.waived,
       carry_days: d.type === 'AL' ? Math.min(c.days, carryInfo(d.start).usable) : 0,
       carry_year: d.type === 'AL' && carryInfo(d.start).usable > 0 ? carryInfo(d.start).from_year : null,
+      approver_manager_id: d.approverManager || null,
       save_draft: !!saveDraft,
       edit_id: d.editId || null
     });
@@ -188,7 +243,7 @@ export async function submitLeave(saveDraft) {
     audit(saveDraft ? (d.editId ? 'DRAFT_UPDATE' : 'DRAFT_CREATE') : (d.editId ? 'RESUBMIT' : 'SUBMIT'),
       'LEAVE', req.id, (saveDraft ? 'Draft saved' : 'Submitted') + ' · ' + d.type + ' ' + d.start + ' → ' + d.end);
 
-    state.draft = { type: d.type, start: '', end: '', startSession: 'FULL', endSession: 'FULL', reason: '', handover: '', file: null, waived: false, editId: null };
+    state.draft = { type: d.type, start: '', end: '', startSession: 'FULL', endSession: 'FULL', reason: '', handover: '', file: null, waived: false, editId: null, approverManager: d.approverManager || '' };
     $('applyErrors').innerHTML = '';
     $('applyStart').value = '';
     $('applyEnd').value = '';
@@ -212,7 +267,8 @@ export function editRequest(id) {
   state.draft = {
     type: r.type, start: r.start, end: r.end, startSession: session, endSession: session,
     reason: r.reason, handover: r.handover === '—' ? '' : r.handover, file: r.file,
-    waived: !!r.waived, editId: r.id
+    waived: !!r.waived, editId: r.id,
+    approverManager: r.approver_manager_id != null ? String(r.approver_manager_id) : ''
   };
   closeModal();
   navigate('apply');

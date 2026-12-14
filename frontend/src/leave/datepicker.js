@@ -1,7 +1,7 @@
 /* datepicker.js — custom calendar for the readonly leave date fields.
-   Weekends and public holidays are disabled; end cannot precede start. */
+   Any date (including weekends) can be selected; public holidays are disabled; end cannot precede start. */
 
-import { state, $, esc, iso, parseISO, isPH, isWeekend, phName } from './core.js';
+import { state, $, esc, iso, parseISO, isPH, phName } from './core.js';
 
 
 let picker = null;
@@ -17,8 +17,6 @@ function fieldValue(field) {
 
 function disabledReason(date, key) {
   if (key < iso(new Date())) return 'Past date — not selectable';
-  if (isWeekend(date)) return 'Weekend — not selectable';
-
   if (isPH(key)) return 'Public holiday — not selectable: ' + phName(key);
   if (activeField === 'end' && state.draft.start && key < state.draft.start) return 'End date cannot be before the start date';
   return '';
@@ -60,7 +58,7 @@ function pickerHTML() {
 
     '<div class="dp-week">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => '<span>' + x + '</span>').join('') + '</div>' +
     '<div class="dp-grid">' + days + '</div>' +
-    '<div class="dp-foot">Past dates, weekends, and public holidays are disabled. Half-day sessions deduct 0.5 day.</div>';
+    '<div class="dp-foot">Past dates and public holidays are disabled. Weekends can be selected. Half-day sessions deduct 0.5 day.</div>';
 
 }
 

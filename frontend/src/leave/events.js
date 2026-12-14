@@ -122,6 +122,27 @@ export function bindEvents() {
       case 'nh-save': saveHoliday(); break;
       case 'hol-delete': removeHoliday(id); break;
 
+      case 'ledger-pick': {
+        const name = el.dataset.emp || '';
+        if (name) {
+          state.ledgerEmp = name;
+          state.ledgerQuery = name;
+          const inp = $('ledgerEmp');
+          if (inp) inp.value = name;
+        }
+        state.ledgerOpen = false;
+        renderLedger();
+        break;
+      }
+      case 'ledger-clear': {
+        state.ledgerQuery = '';
+        state.ledgerOpen = true;
+        const inp = $('ledgerEmp');
+        if (inp) { inp.value = ''; inp.focus(); }
+        renderLedger();
+        break;
+      }
+
       case 'adjust': adjustModal(); break;
       case 'ad-save': postAdjustment(); break;
       case 'export': exportCSV(); break;
@@ -143,6 +164,7 @@ export function bindEvents() {
       return;
     }
     if (el.id === 'applyHandover') { state.draft.handover = el.value; updateApply(); return; }
+    if (el.id === 'applyApprover') { state.draft.approverManager = el.value; updateApply(); return; }
     if (el.id === 'applyFile') {
       state.draft.file = el.files && el.files[0] ? el.files[0].name : null;
       renderApply();
@@ -151,7 +173,6 @@ export function bindEvents() {
     if (action === 'req-filter' || el.id === 'reqFilter') { state.reqFilter = el.value; renderRequests(); return; }
     if (action === 'inbox-filter' || el.id === 'inboxFilter') { state.inboxFilter = el.value; renderInbox(); return; }
     if (action === 'cal-filter' || el.id === 'calDept') { state.calDept = el.value; renderCalendar(); return; }
-    if (action === 'ledger-emp' || el.id === 'ledgerEmp') { state.ledgerEmp = el.value; renderLedger(); return; }
     if (el.id === 'holYear' || el.id === 'holState' || action === 'hol-filter') { renderHolidays(); return; }
     if (action === 'rep-filter' || el.id === 'repYear' || el.id === 'repDept') {
       if (el.id === 'repYear') state.repYear = Number(el.value);
@@ -180,9 +201,44 @@ export function bindEvents() {
       state.reqSearch = event.target.value;
       renderRequests();
     }
+    if (event.target.id === 'ledgerEmp') {
+      state.ledgerQuery = event.target.value;
+      state.ledgerOpen = true;
+      renderLedger();
+    }
+  });
+
+  document.addEventListener('focusin', event => {
+    if (event.target.id === 'ledgerEmp') {
+      state.ledgerQuery = '';
+      state.ledgerOpen = true;
+      renderLedger();
+      requestAnimationFrame(() => event.target.select());
+    }
+  });
+
+  document.addEventListener('focusout', event => {
+    if (event.target.id !== 'ledgerEmp') return;
+    setTimeout(() => {
+      const list = $('ledgerEmpList');
+      if (document.activeElement === $('ledgerEmp')) return;
+      if (list && list.contains(document.activeElement)) return;
+      state.ledgerOpen = false;
+      renderLedger();
+    }, 120);
   });
 
   document.addEventListener('keydown', event => {
+    if (event.target.id === 'ledgerEmp') {
+      if (event.key === 'Enter') {
+        const list = $('ledgerEmpList');
+        const first = list && !list.hidden ? list.querySelector('.emp-option') : null;
+        if (first) { event.preventDefault(); first.click(); }
+      } else if (event.key === 'Escape') {
+        state.ledgerOpen = false;
+        renderLedger();
+      }
+    }
     if (event.key === 'Escape' && $('modalRoot').innerHTML) closeModal();
   });
 

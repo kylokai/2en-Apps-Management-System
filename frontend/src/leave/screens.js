@@ -105,18 +105,23 @@ export const screensHtml = `
             <div class="lbl" style="margin-bottom:8px">Leave type *</div>
             <div class="type-grid" id="typeGrid"></div>
             <div class="sub-legend"><svg class="ic sm"><use href="#i-info"/></svg><span>Some leave types require a <b>substitute</b> to be assigned before approval.</span></div>
+            <div class="field">
+              <label for="applyApprover">Approving Manager *</label>
+              <select id="applyApprover"><option value="">— Select approving manager —</option></select>
+              <div class="hint" id="approverHint">Required — this manager reviews your request first.</div>
+            </div>
             <div class="field-row">
               <div class="field">
                 <label>Start date *</label>
                 <div class="dp-wrap"><input type="text" id="applyStart" class="dp-input" placeholder="Select start date" readonly autocomplete="off"></div>
 
-                <div class="hint">Weekends and public holidays are disabled.</div>
+                <div class="hint">Any date can be selected, including weekends. Public holidays are disabled.</div>
               </div>
               <div class="field">
                 <label>End date *</label>
                 <div class="dp-wrap"><input type="text" id="applyEnd" class="dp-input" placeholder="Select end date" readonly autocomplete="off"></div>
 
-                <div class="hint">Weekends and public holidays are disabled.</div>
+                <div class="hint">Any date can be selected, including weekends. Public holidays are disabled.</div>
               </div>
             </div>
             <div class="field">
@@ -227,8 +232,6 @@ export const screensHtml = `
                 <select id="calDept" data-action="cal-filter" style="width:auto"><option value="all">All departments</option></select>
                 <button class="btn ghost sm" data-action="cal-today">Today</button>
               </div>
-              <div class="cal-head"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>
-              <div class="cal-grid" id="calGrid"></div>
               <div class="leave-color-legend">
                 <b>Leave type colors</b>
                 <div class="legend-row">${leaveColorLegendHtml()}</div>
@@ -237,7 +240,8 @@ export const screensHtml = `
                 <span><i style="background:var(--yellow-soft);border:1px solid #EAB308"></i>Public holiday</span>
                 <span><i style="background:var(--primary)"></i>Today</span>
               </div>
-
+              <div class="cal-head"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>
+              <div class="cal-grid" id="calGrid"></div>
             </div>
             <aside class="card calendar-side">
               <div class="card-head"><h3>Public holidays</h3></div>
@@ -282,12 +286,28 @@ export const screensHtml = `
           <button class="btn primary" data-action="save-workflow"><svg class="ic sm"><use href="#i-check"/></svg>Save workflow</button>
         </div>
         <div class="card" style="margin-bottom:16px">
-          <div class="card-head"><h3>Organisation hierarchy</h3><span class="pill soft-accent">Approval authority</span></div>
+          <div class="card-head">
+            <div class="org-head-left">
+              <h3>Organisation hierarchy</h3>
+              <div class="org-dept-bar">
+                <span class="org-depts-label">Departments</span>
+                <span class="org-dept">HR</span>
+                <span class="org-dept">DEV</span>
+                <span class="org-dept">QA</span>
+                <span class="org-dept">BA</span>
+                <span class="org-dept">PROJECT</span>
+              </div>
+            </div>
+            <span class="pill soft-accent">Approval authority</span>
+          </div>
           <div class="hierarchy">
-            <div class="hier-node"><span>DEPARTMENTS</span><b>HR · DEV · QA · BA · PROJECT</b></div><div class="hier-arrow">→</div>
-            <div class="hier-node"><span>BOSS</span><b>Approves department managers only</b></div><div class="hier-arrow">→</div>
-            <div class="hier-node"><span>MANAGER</span><b>One per department · approves staff, intern and HR admin leave</b></div><div class="hier-arrow">→</div>
-            <div class="hier-node"><span>STAFF / INTERN</span><b>Reports to department manager; intern needs a substitute</b></div>
+            <div class="hier-node"><span>STAFF / INTERN</span><b>Reports to department manager; intern requires a substitute</b></div>
+            <div class="hier-arrow">→</div>
+            <div class="hier-node"><span>DEPARTMENT MANAGER</span><b>One per department · approves staff, intern &amp; HR admin</b></div>
+            <div class="hier-arrow">→</div>
+            <div class="hier-node"><span>HR ADMIN</span><b>Final check for staff/intern leave &amp; approves boss leave</b></div>
+            <div class="hier-arrow">→</div>
+            <div class="hier-node"><span>BOSS / OWNER</span><b>Approves department managers only</b></div>
           </div>
           <div class="notice mt16"><svg class="ic"><use href="#i-info"/></svg><div><b>Staff / intern:</b> substitute → department manager → HR admin (no boss step, even for long leave). <b>Department manager:</b> boss only. <b>HR admin:</b> own department manager only. <b>Boss:</b> HR admin only.</div></div>
         </div>
@@ -348,8 +368,12 @@ export const screensHtml = `
         </div>
         <div class="card">
           <div class="toolbar">
-            <label class="tiny b">Employee</label>
-            <select id="ledgerEmp" data-action="ledger-emp" style="width:auto;min-width:220px"></select>
+            <label class="tiny b" for="ledgerEmp">Employee</label>
+            <div class="emp-combo">
+              <input id="ledgerEmp" type="text" class="emp-combo-input" placeholder="Search employee by name…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ledgerEmpList" aria-autocomplete="list" data-action="ledger-q">
+              <button type="button" class="emp-combo-clear" data-action="ledger-clear" aria-label="Clear employee search" title="Clear">×</button>
+              <div class="emp-combo-list" id="ledgerEmpList" role="listbox" hidden></div>
+            </div>
             <div class="spacer"></div><span class="pill"><svg class="ic sm"><use href="#i-ledger"/></svg>Immutable ledger</span>
           </div>
           <div class="grid g4" id="ledgerBalances"></div>

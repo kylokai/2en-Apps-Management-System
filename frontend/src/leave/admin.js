@@ -221,12 +221,39 @@ export function renderCarry() {
 }
 
 export function renderLedger() {
-  const select = $('ledgerEmp');
-  if (!select) return;
+  const input = $('ledgerEmp');
+  if (!input) return;
   renderCarry();
-  select.innerHTML = Object.keys(state.balances).sort().map(n =>
-    '<option ' + (n === state.ledgerEmp ? 'selected' : '') + '>' + esc(n) + '</option>').join('');
-  const b = state.balances[state.ledgerEmp] || {};
+
+  const allEmployees = Object.keys(state.balances).sort();
+  const active = state.ledgerEmp;
+  const q = String(state.ledgerQuery || '').trim().toLowerCase();
+  const matched = q ? allEmployees.filter(n => n.toLowerCase().includes(q)) : allEmployees;
+
+  if (document.activeElement !== input) {
+    input.value = active;
+    state.ledgerQuery = active;
+  }
+
+  const combo = input.closest('.emp-combo');
+  if (combo) combo.classList.toggle('has-value', !!input.value);
+  input.setAttribute('aria-expanded', state.ledgerOpen ? 'true' : 'false');
+
+  const list = $('ledgerEmpList');
+  if (list) {
+    if (state.ledgerOpen) {
+      list.hidden = false;
+      list.innerHTML = matched.length
+        ? matched.map(n => '<button type="button" role="option" aria-selected="' + (n === active) +
+            '" class="emp-option' + (n === active ? ' on' : '') + '" data-action="ledger-pick" data-emp="' + esc(n) + '">' + esc(n) + '</button>').join('')
+        : '<div class="emp-empty">No matching staff found</div>';
+    } else {
+      list.hidden = true;
+      list.innerHTML = '';
+    }
+  }
+
+  const b = state.balances[active] || {};
   $('ledgerBalances').innerHTML = allCodes().map(c =>
     '<div class="card balance-card"><div class="code">' + c + '</div><div class="name">' + esc(TYPE_INFO[c].name) +
     '</div><div class="num">' + fmtDays(b[c] || 0) + '<small> days</small></div></div>').join('');

@@ -17,6 +17,7 @@ class LeaveRequest extends Model
         'id',
         'employee_id',
         'handover_employee_id',
+        'approver_manager_id',
         'owner_staff_id',
         'owner_name',
         'department_code',
@@ -36,6 +37,8 @@ class LeaveRequest extends Model
         'current_step',
         'steps_json',
         'timeline_json',
+        'manager_approved_at',
+        'rejected_by_role',
         'submitted_at',
     ];
 
@@ -51,6 +54,7 @@ class LeaveRequest extends Model
         'current_step' => 'integer',
         'steps_json' => 'array',
         'timeline_json' => 'array',
+        'manager_approved_at' => 'datetime',
         'submitted_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',

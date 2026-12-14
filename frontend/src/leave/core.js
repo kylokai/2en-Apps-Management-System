@@ -63,7 +63,7 @@ export const state = {
   peopleByStaff: {},
   balances: {},
 
-  draft: { type: 'AL', start: '', end: '', startSession: 'FULL', endSession: 'FULL', reason: '', handover: '', file: null, waived: false, editId: null },
+  draft: { type: 'AL', start: '', end: '', startSession: 'FULL', endSession: 'FULL', reason: '', handover: '', file: null, waived: false, editId: null, approverManager: '' },
   workflow: {
     mode: 'sequential',
     steps: [
@@ -208,7 +208,7 @@ export const state = {
 
   calMonth: new Date(2026, 10, 1), calDept: 'all',
   reqTab: 'new', reqFilter: 'all', reqSearch: '',
-  inboxFilter: 'pending', ledgerEmp: '', repDept: 'all', repYear: 2026, auditFilter: 'all'
+  inboxFilter: 'pending', ledgerEmp: '', ledgerQuery: '', ledgerOpen: false, repDept: 'all', repYear: 2026, auditFilter: 'all'
 };
 
 /* --------------------------------------------------------------- helpers */
@@ -473,6 +473,7 @@ export function hydrate(data) {
       state.balances[p.full_name] = Object.assign({}, DEFAULT_BALANCE, balance);
     });
     state.ledgerEmp = state.ledgerEmp || state.me;
+    state.ledgerQuery = state.ledgerEmp;
   }
   if (Array.isArray(data.departments) && data.departments.length) {
     state.departments = data.departments.map(d => d.code);
