@@ -8,17 +8,22 @@ import {
 
 export function renderDashboard() {
   const balance = state.balances[state.me] || {};
+  const person = state.user || {};
+  const probation = !!person.probation;
   $('balanceCards').innerHTML = ['AL', 'MC', 'EL', 'RL', 'PL', 'ML', 'CL', 'HL'].map(c => {
     const info = TYPE_INFO[c];
     const value = balance[c] || 0;
-    const used = c === 'AL' ? 3 : c === 'MC' ? 2 : 0;
-    const total = value + used;
+    const locked = c === 'AL' && probation;
+    const used = c === 'AL' ? Number(person.al_used || 0) : c === 'MC' ? 2 : 0;
+    const total = c === 'AL' ? Number(person.al_accrued || 0) : (value + used);
     const pct = total ? Math.round(value / total * 100) : 0;
     const hasEnt = ['AL', 'MC', 'PL', 'ML', 'CL', 'HL'].includes(c);
-    const meta = hasEnt ? 'of ' + fmtDays(total) + ' days entitlement' : (c === 'RL' ? 'Expires in 6 months' : 'Company benefit');
-    return '<div class="card balance-card"><div class="code leave-color-code" data-leave-color="' + esc(leaveColorKey(c)) + '" style="' + leaveColorStyle(c) + '">' + esc(leaveTypeLabel(c)) + '</div><div class="name">' + esc(info.name) + '</div>' +
+    const meta = locked
+      ? 'Locked during probation — accrues from month 7'
+      : (hasEnt ? 'of ' + fmtDays(total) + ' days entitlement' : (c === 'RL' ? 'Expires in 6 months' : 'Company benefit'));
+    return '<div class="card balance-card' + (locked ? ' locked' : '') + '"' + (locked ? ' title="Annual Leave is locked during probation."' : '') + '><div class="code leave-color-code" data-leave-color="' + esc(leaveColorKey(c)) + '" style="' + leaveColorStyle(c) + '">' + esc(leaveTypeLabel(c)) + '</div><div class="name">' + esc(info.name) + '</div>' +
       '<div class="num">' + fmtDays(value) + '<small> days</small></div>' +
-      '<div class="bar"><i style="--bar-w:' + pct + '%;background:' + info.color + '"></i></div>' +
+      '<div class="bar"><i style="--bar-w:' + (locked ? 0 : pct) + '%;background:' + info.color + '"></i></div>' +
       '<div class="meta">' + meta + '</div></div>';
   }).join('');
 
@@ -60,7 +65,7 @@ export function renderDashboard() {
     : state.role === 'manager' ? deptRequests : mine;
   $('dashRecent').innerHTML = recent.length
     ? recent.slice(0, 4).map(r =>
-        '<div class="mini-row"><div class="grow"><b>' + esc(r.owner) + '</b><span>' + r.type + ' · ' + fmt(r.start) + ' – ' + fmt(r.end) + ' · ' + fmtDays(r.days) + 'd</span></div>' + statusTag(r.status) + '</div>'
+        '<div class="mini-row"><div class="grow"><b>' + esc(r.owner) + '</b><span>' + esc(leaveTypeName(r.type)) + ' · ' + fmt(r.start) + ' – ' + fmt(r.end) + ' · ' + fmtDays(r.days) + 'd</span></div>' + statusTag(r.status) + '</div>'
       ).join('')
     : '<div class="empty">No requests yet.</div>';
 

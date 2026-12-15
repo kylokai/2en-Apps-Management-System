@@ -59,6 +59,9 @@ body.dark .leave-module{--primary:#2456C7;--primary-dark:#12265E;--primary-soft:
 .leave-module .type-card.on{border-color:var(--primary);background:var(--primary-soft);box-shadow:0 0 0 3px rgba(24,44,77,.12)}
 .leave-module .type-card.disabled{opacity:.45;cursor:not-allowed;filter:grayscale(1)}
 .leave-module .type-card.disabled:hover{border-color:var(--line)}
+.leave-module .balance-card.locked{opacity:.45;filter:grayscale(1);background:#fbfcfc}
+.leave-module .balance-card.locked .meta{color:#94A3B8}
+.leave-module.leave-enterprise .balance-card.locked:hover{transform:none;box-shadow:none}
 .leave-module .type-card .tc{font-size:10.5px;font-weight:800;letter-spacing:1px;color:var(--primary)}
 .leave-module .type-card .tn{font-size:12px;font-weight:700;margin:3px 0 auto}
 .leave-module .type-card .tb{font-size:11px;color:var(--muted)}

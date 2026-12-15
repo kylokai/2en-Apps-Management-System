@@ -19,9 +19,12 @@ export function scopedRequests() {
 export function filteredRequests() {
   const q = state.reqSearch.toLowerCase();
   const statuses = state.reqTab === 'new' ? OPEN_STATUSES : PAST_STATUSES;
-  return scopedRequests().filter(r => statuses.includes(r.status) &&
-    (state.reqFilter === 'all' || r.status === state.reqFilter) &&
-    (!q || r.id.toLowerCase().includes(q) || r.type.toLowerCase().includes(q) || r.owner.toLowerCase().includes(q)));
+  return scopedRequests().filter(r => {
+    const typeName = leaveTypeName(r.type).toLowerCase();
+    return statuses.includes(r.status) &&
+      (state.reqFilter === 'all' || r.status === state.reqFilter) &&
+      (!q || r.id.toLowerCase().includes(q) || r.type.toLowerCase().includes(q) || typeName.includes(q) || r.owner.toLowerCase().includes(q));
+  });
 }
 
 export function renderRequests() {

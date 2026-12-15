@@ -380,15 +380,15 @@ export function computeDays(start, end, ss, es) {
   while (d <= e) {
     const key = iso(d), weekend = isWeekend(d), holiday = isPH(key);
     let weight = 0, kind = 'working', label = '';
-    if (weekend) { kind = 'we'; we++; label = 'Weekend'; }
-    else if (holiday) { kind = 'ph'; ph++; label = 'PH · ' + phName(key); }
+    if (holiday) { kind = 'ph'; ph++; label = 'PH — ' + phName(key); }
     else if (key === start && key === end) {
       const sameSession = ss === es && ss !== 'FULL';
       weight = sameSession ? 0.5 : 1;
       label = (ss === 'FULL' && es === 'FULL') ? 'Full day' : (ss !== es ? 'AM + PM' : (ss === 'AM' ? 'Morning (0.5)' : 'Afternoon (0.5)'));
-    } else if (key === start) { weight = ss === 'FULL' ? 1 : 0.5; label = ss === 'FULL' ? 'Full day' : (ss === 'AM' ? 'Morning only (0.5)' : 'Afternoon only (0.5)'); }
-    else if (key === end) { weight = es === 'FULL' ? 1 : 0.5; label = es === 'FULL' ? 'Full day' : (es === 'AM' ? 'Morning only (0.5)' : 'Afternoon only (0.5)'); }
-    else { weight = 1; label = 'Full day'; }
+      if (weekend) { kind = 'we'; we++; label = 'Weekend — ' + label; }
+    } else if (key === start) { weight = ss === 'FULL' ? 1 : 0.5; label = ss === 'FULL' ? 'Full day' : (ss === 'AM' ? 'Morning only (0.5)' : 'Afternoon only (0.5)'); if (weekend) { kind = 'we'; we++; label = 'Weekend — ' + label; } }
+    else if (key === end) { weight = es === 'FULL' ? 1 : 0.5; label = es === 'FULL' ? 'Full day' : (es === 'AM' ? 'Morning only (0.5)' : 'Afternoon only (0.5)'); if (weekend) { kind = 'we'; we++; label = 'Weekend — ' + label; } }
+    else { weight = 1; label = 'Full day'; if (weekend) { kind = 'we'; we++; label = 'Weekend — ' + label; } }
     total += weight;
     lines.push({ date: key, label: label, weight: weight, kind: kind });
     d.setDate(d.getDate() + 1);

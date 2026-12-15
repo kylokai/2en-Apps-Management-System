@@ -133,6 +133,25 @@ class LeaveController extends Controller
             throw ValidationException::withMessages(['reason' => 'Please enter a reason for the leave request.']);
         }
 
+        $ownerStaffId = trim((string) ($request->input('edit_id') ?? '')) !== ''
+            ? (string) (LeaveRequest::where('id', trim((string) $request->input('edit_id')))->value('owner_staff_id') ?: $employee->employee_no)
+            : $employee->employee_no;
+        if (! $saveDraft) {
+            $overlap = LeaveRequest::where('owner_staff_id', $ownerStaffId)
+                ->whereIn('status', ['PENDING', 'APPROVED'])
+                ->when(trim((string) ($request->input('edit_id') ?? '')) !== '', function ($q) use ($request) {
+                    $q->where('id', '!=', trim((string) $request->input('edit_id')));
+                })
+                ->whereDate('start_date', '<=', $end)
+                ->whereDate('end_date', '>=', $start)
+                ->exists();
+            if ($overlap) {
+                throw ValidationException::withMessages([
+                    'start' => 'This request overlaps with an existing pending or approved leave for the same employee.',
+                ]);
+            }
+        }
+
         $handover = trim((string) ($request->input('handover') ?? ''));
         $needsSubstitute = $this->leaveTypeNeedsSubstitute($type);
         if (! $saveDraft && $needsSubstitute && $handover === '') {
@@ -1275,20 +1294,20 @@ class LeaveController extends Controller
 
         $cursor = Carbon::parse($start);
         $last = Carbon::parse($end);
-        $workingDates = [];
+        $countableDates = [];
         while ($cursor->lessThanOrEqualTo($last)) {
             $date = $cursor->format('Y-m-d');
-            if (! $cursor->isWeekend() && ! in_array($date, $holidayDates, true)) {
-                $workingDates[] = $date;
+            if (! in_array($date, $holidayDates, true)) {
+                $countableDates[] = $date;
             }
             $cursor->addDay();
         }
 
-        if ($workingDates === []) {
-            throw ValidationException::withMessages(['days' => 'The selected range contains no working days.']);
+        if ($countableDates === []) {
+            throw ValidationException::withMessages(['days' => 'The selected range contains no countable leave days (public holidays are excluded).']);
         }
 
-        if (count($workingDates) === 1) {
+        if (count($countableDates) === 1) {
             if ($startSession === 'AM' && $endSession === 'PM') {
                 return 1.0;
             }
@@ -1296,7 +1315,7 @@ class LeaveController extends Controller
             return $startSession === 'FULL' || $endSession === 'FULL' ? 1.0 : 0.5;
         }
 
-        $days = (float) count($workingDates);
+        $days = (float) count($countableDates);
         if ($startSession !== 'FULL') {
             $days -= 0.5;
         }

@@ -103,7 +103,7 @@ export function updateApply() {
 
   let warn = '';
   if (c.ph) warn += '<div class="notice warn" style="margin-top:8px">' + ico('info') + '<div><b>' + c.ph + ' public holiday' + (c.ph > 1 ? 's' : '') + '</b> inside range — not deducted.</div></div>';
-  if (c.we) warn += '<div class="notice" style="margin-top:8px">' + ico('info') + '<div>' + c.we + ' weekend day(s) skipped per working calendar.</div></div>';
+  if (c.we) warn += '<div class="notice" style="margin-top:8px">' + ico('info') + '<div>' + c.we + ' weekend day(s) included in the selected range.</div></div>';
   if (carryUsed > 0) warn += '<div class="notice warn" style="margin-top:8px">' + ico('info') + '<div><b>' + fmtDays(carryUsed) + ' day(s) from carry-forward ' + carry.from_year + '</b> — usable only until 31 Mar ' + carry.to_year + '. Any unused days are then gone.</div></div>';
   if (after < 0 && !info.negative) warn += '<div class="notice err" style="margin-top:8px">' + ico('alert') + '<div>Insufficient balance — ' + d.type + ' does not allow a negative balance.</div></div>';
   if (c.days % 0.5 !== 0) warn += '<div class="notice err" style="margin-top:8px">Invalid half-day calculation.</div>';

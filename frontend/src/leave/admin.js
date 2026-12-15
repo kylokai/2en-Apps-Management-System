@@ -263,10 +263,10 @@ export function renderLedger() {
   $('ledgerBody').innerHTML = tx.length ? tx.map(t => {
     const sign = t.qty > 0 ? '+' : '';
     const cls = t.qty > 0 ? 'tag approved' : 'tag rejected';
-    return '<tr><td class="muted">' + fmt(t.date, { day: '2-digit', month: 'short', year: 'numeric' }) + '</td>' +
-      '<td><span class="tag ' + (t.txn === 'ACCRUAL' ? 'completed' : t.txn === 'DEBIT' ? 'rejected' : t.txn === 'REVERSAL' ? 'pending' : 'approved') + '">' + t.txn + '</span></td>' +
-      '<td>' + t.type + '</td><td><span class="' + cls + '" style="padding:2px 7px;border-radius:6px">' + sign + t.qty + '</span></td>' +
-      '<td><b>' + t.bal + '</b></td><td class="muted">' + esc(t.ref) + '</td><td class="muted">' + esc(t.reason) + '</td></tr>';
+      return '<tr><td class="muted">' + fmt(t.date, { day: '2-digit', month: 'short', year: 'numeric' }) + '</td>' +
+        '<td><span class="tag ' + (t.txn === 'ACCRUAL' ? 'completed' : t.txn === 'DEBIT' ? 'rejected' : t.txn === 'REVERSAL' ? 'pending' : 'approved') + '">' + t.txn + '</span></td>' +
+        '<td>' + esc(leaveTypeName(t.type)) + '</td><td><span class="' + cls + '" style="padding:2px 7px;border-radius:6px">' + sign + t.qty + '</span></td>' +
+        '<td><b>' + t.bal + '</b></td><td class="muted">' + esc(t.ref) + '</td><td class="muted">' + esc(t.reason) + '</td></tr>';
   }).join('') : '<tr><td colspan="7"><div class="empty">No transactions for this employee.</div></td></tr>';
 }
 
