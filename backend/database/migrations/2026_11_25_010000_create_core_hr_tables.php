@@ -13,8 +13,10 @@ return new class extends Migration
                 $table->id();
                 $table->string('name');
                 $table->string('registration_no')->nullable();
+                $table->string('address')->nullable();
                 $table->string('state_code')->nullable();
                 $table->string('country')->default('MALAYSIA');
+                $table->string('region_rule_set')->nullable();
                 $table->boolean('is_active')->default(true);
                 $table->timestamps();
             });
