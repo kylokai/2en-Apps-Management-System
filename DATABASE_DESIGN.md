@@ -19,12 +19,11 @@ The ERD below includes **all tables created by current migrations**. The Leave m
 
 ### 1.2 Master ERD (actual tables)
 
+Note: Mermaid ERD field syntax is simplified for GitHub rendering (type + field + PK/FK marker only). Full column details are in section 2.
+
 ```mermaid
 erDiagram
-    %% =========================
-    %% CORE / SHARED (HR DOMAIN)
-    %% =========================
-    companies {
+    COMPANIES {
         bigint id PK
         string name
         string registration_no
@@ -33,30 +32,30 @@ erDiagram
         string country
         string region_rule_set
         boolean is_active
-        timestamp created_at_updated_at
+        datetime created_at
+        datetime updated_at
     }
-
-    branches {
+    BRANCHES {
         bigint id PK
         bigint company_id FK
         string name
         string code
         string state_code
         boolean is_active
-        timestamp created_at_updated_at
+        datetime created_at
+        datetime updated_at
     }
-
-    departments {
+    DEPARTMENTS {
         bigint id PK
         bigint company_id FK
         bigint branch_id FK
         string name
         string code
         boolean is_active
-        timestamp created_at_updated_at
+        datetime created_at
+        datetime updated_at
     }
-
-    positions {
+    POSITIONS {
         bigint id PK
         bigint company_id FK
         bigint department_id FK
@@ -64,36 +63,36 @@ erDiagram
         string code
         string job_grade
         boolean is_active
-        timestamp created_at_updated_at
+        datetime created_at
+        datetime updated_at
     }
-
-    user_accounts {
+    USER_ACCOUNTS {
         bigint id PK
-        string username UK
-        string email UK
+        string username
+        string email
         string password_hash
         string status
-        timestamp last_login_at
-        timestamp created_at_updated_at
+        datetime last_login_at
+        datetime created_at
+        datetime updated_at
     }
-
-    roles {
+    ROLES {
         bigint id PK
-        string code UK
+        string code
         string name
-        timestamp created_at_updated_at
+        datetime created_at
+        datetime updated_at
     }
-
-    user_roles {
+    USER_ROLES {
         bigint id PK
         bigint user_id FK
         bigint role_id FK
-        timestamp created_at_updated_at
+        datetime created_at
+        datetime updated_at
     }
-
-    employees {
+    EMPLOYEES {
         bigint id PK
-        string employee_no UK
+        string employee_no
         bigint company_id FK
         bigint branch_id FK
         bigint department_id FK
@@ -106,11 +105,11 @@ erDiagram
         date hire_date
         json balance_json
         json carry_json
-        timestamp created_at_updated_at
-        timestamp deleted_at
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
     }
-
-    notifications {
+    NOTIFICATIONS {
         bigint id PK
         bigint recipient_user_id FK
         string channel
@@ -119,14 +118,11 @@ erDiagram
         string related_entity
         bigint related_id
         string status
-        timestamp sent_at
-        timestamp created_at_updated_at
+        datetime sent_at
+        datetime created_at
+        datetime updated_at
     }
-
-    %% =========================
-    %% LEAVE MODULE
-    %% =========================
-    leave_requests {
+    LEAVE_REQUESTS {
         string id PK
         bigint employee_id FK
         bigint handover_employee_id FK
@@ -137,140 +133,123 @@ erDiagram
         date start_date
         date end_date
         decimal days
-        enum status
-        unsignedSmallInteger current_step
+        string status
+        int current_step
         json steps_json
         json timeline_json
         bigint approver_manager_id
-        timestamp manager_approved_at
+        datetime manager_approved_at
         string rejected_by_role
-        timestamp created_at_updated_at
+        datetime created_at
+        datetime updated_at
     }
-
-    holidays {
+    HOLIDAYS {
         string id PK
         string name
         date holiday_date
-        enum source
+        string source
         string state_scope
         string repl_date
-        unsignedSmallInteger year
+        int year
         bigint created_by FK
-        timestamp created_at
+        datetime created_at
     }
-
-    %% =========================
-    %% LARAVEL / PLATFORM (FRAMEWORK)
-    %% =========================
-    users {
+    USERS {
         bigint id PK
         string name
-        string email UK
-        timestamp email_verified_at
+        string email
+        datetime email_verified_at
         string password
         string remember_token
-        timestamp created_at_updated_at
+        datetime created_at
+        datetime updated_at
     }
-
-    password_reset_tokens {
+    PASSWORD_RESET_TOKENS {
         string email PK
         string token
-        timestamp created_at
+        datetime created_at
     }
-
-    sessions {
+    SESSIONS {
         string id PK
         bigint user_id
         string ip_address
         text user_agent
-        longText payload
-        integer last_activity
+        text payload
+        int last_activity
     }
-
-    personal_access_tokens {
+    PERSONAL_ACCESS_TOKENS {
         bigint id PK
         string tokenable_type
         bigint tokenable_id
         text name
-        string token UK
+        string token
         text abilities
-        timestamp last_used_at
-        timestamp expires_at
-        timestamp created_at_updated_at
+        datetime last_used_at
+        datetime expires_at
+        datetime created_at
+        datetime updated_at
     }
-
-    cache {
+    CACHE {
         string key PK
-        mediumText value
-        integer expiration
+        text value
+        int expiration
     }
-
-    cache_locks {
+    CACHE_LOCKS {
         string key PK
         string owner
-        integer expiration
+        int expiration
     }
-
-    jobs {
+    JOBS {
         bigint id PK
         string queue
-        longText payload
-        unsignedTinyInteger attempts
-        unsignedInteger reserved_at
-        unsignedInteger available_at
-        unsignedInteger created_at
+        text payload
+        int attempts
+        int reserved_at
+        int available_at
+        int created_at
     }
-
-    job_batches {
+    JOB_BATCHES {
         string id PK
         string name
-        integer total_jobs
-        integer pending_jobs
-        integer failed_jobs
-        longText failed_job_ids
-        mediumText options
-        integer cancelled_at
-        integer created_at
-        integer finished_at
+        int total_jobs
+        int pending_jobs
+        int failed_jobs
+        text failed_job_ids
+        text options
+        int cancelled_at
+        int created_at
+        int finished_at
     }
-
-    failed_jobs {
+    FAILED_JOBS {
         bigint id PK
-        string uuid UK
+        string uuid
         text connection
         text queue
-        longText payload
-        longText exception
-        timestamp failed_at
+        text payload
+        text exception
+        datetime failed_at
     }
-
-    %% Relationships (actual FKs / constraints)
-    companies ||--o{ branches : "has"
-    companies ||--o{ departments : "has"
-    companies ||--o{ positions : "has"
-    companies ||--o{ employees : "employs"
-
-    branches ||--o{ departments : "contains"
-    branches ||--o{ employees : "assigned_to"
-    departments ||--o{ positions : "has"
-    departments ||--o{ employees : "assigned_to"
-    positions ||--o{ employees : "assigned_to"
-
-    user_accounts ||--o{ user_roles : "has"
-    roles ||--o{ user_roles : "assigned"
-    user_accounts ||--o| employees : "login_for (optional)"
-    user_accounts ||--o{ employees : "created_by"
-    user_accounts ||--o{ employees : "updated_by"
-    user_accounts ||--o{ notifications : "receives"
-
-    employees ||--o{ employees : "reports_to (self)"
-    employees ||--o{ leave_requests : "submits"
-    employees ||--o{ leave_requests : "handover_to"
-    employees ||--o{ holidays : "created_by"
-
-    users ||--o{ sessions : "user_id (no FK constraint)"
-    users ||--o{ personal_access_tokens : "tokenable morph (polymorphic)"
-    user_accounts ||--o{ personal_access_tokens : "tokenable morph (polymorphic)"
+    COMPANIES ||--o{ BRANCHES : has
+    COMPANIES ||--o{ DEPARTMENTS : has
+    COMPANIES ||--o{ POSITIONS : has
+    COMPANIES ||--o{ EMPLOYEES : employs
+    BRANCHES ||--o{ DEPARTMENTS : contains
+    BRANCHES ||--o{ EMPLOYEES : assigns
+    DEPARTMENTS ||--o{ POSITIONS : has
+    DEPARTMENTS ||--o{ EMPLOYEES : assigns
+    POSITIONS ||--o{ EMPLOYEES : assigns
+    USER_ACCOUNTS ||--o{ USER_ROLES : has
+    ROLES ||--o{ USER_ROLES : assigned
+    USER_ACCOUNTS ||--o| EMPLOYEES : login_for
+    USER_ACCOUNTS ||--o{ EMPLOYEES : audits
+    USER_ACCOUNTS ||--o{ NOTIFICATIONS : receives
+    EMPLOYEES ||--o{ EMPLOYEES : reports_to
+    EMPLOYEES ||--o{ LEAVE_REQUESTS : submits
+    EMPLOYEES ||--o{ LEAVE_REQUESTS : handover
+    EMPLOYEES ||--o{ HOLIDAYS : creates
+    USERS ||--o{ SESSIONS : has
+    USERS ||--o{ PERSONAL_ACCESS_TOKENS : tokenable
+    USER_ACCOUNTS ||--o{ PERSONAL_ACCESS_TOKENS : tokenable
 ```
 
 ### 1.3 ERD reading notes
