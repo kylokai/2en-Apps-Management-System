@@ -1,4 +1,4 @@
-﻿# DATABASE_DESIGN.md
+# DATABASE_DESIGN.md
 
 ## 2en-Apps HRMS — Database Design (Supervisor Review)
 
@@ -19,7 +19,7 @@ The ERD below includes **all tables created by current migrations**. The Leave m
 
 ### 1.2 Master ERD (actual tables)
 
-`mermaid
+```mermaid
 erDiagram
     %% =========================
     %% CORE / SHARED (HR DOMAIN)
@@ -33,7 +33,7 @@ erDiagram
         string country
         string region_rule_set
         boolean is_active
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     branches {
@@ -43,7 +43,7 @@ erDiagram
         string code
         string state_code
         boolean is_active
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     departments {
@@ -53,7 +53,7 @@ erDiagram
         string name
         string code
         boolean is_active
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     positions {
@@ -64,7 +64,7 @@ erDiagram
         string code
         string job_grade
         boolean is_active
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     user_accounts {
@@ -74,21 +74,21 @@ erDiagram
         string password_hash
         string status
         timestamp last_login_at
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     roles {
         bigint id PK
         string code UK
         string name
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     user_roles {
         bigint id PK
         bigint user_id FK
         bigint role_id FK
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     employees {
@@ -106,7 +106,7 @@ erDiagram
         date hire_date
         json balance_json
         json carry_json
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
         timestamp deleted_at
     }
 
@@ -120,7 +120,7 @@ erDiagram
         bigint related_id
         string status
         timestamp sent_at
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     %% =========================
@@ -144,7 +144,7 @@ erDiagram
         bigint approver_manager_id
         timestamp manager_approved_at
         string rejected_by_role
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     holidays {
@@ -169,7 +169,7 @@ erDiagram
         timestamp email_verified_at
         string password
         string remember_token
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     password_reset_tokens {
@@ -196,7 +196,7 @@ erDiagram
         text abilities
         timestamp last_used_at
         timestamp expires_at
-        timestamps created_at_updated_at
+        timestamp created_at_updated_at
     }
 
     cache {
@@ -271,7 +271,7 @@ erDiagram
     users ||--o{ sessions : "user_id (no FK constraint)"
     users ||--o{ personal_access_tokens : "tokenable morph (polymorphic)"
     user_accounts ||--o{ personal_access_tokens : "tokenable morph (polymorphic)"
-`
+```
 
 ### 1.3 ERD reading notes
 - **Solid FK constraints** exist where constrained(...) / foreign key definitions are declared in migrations.
