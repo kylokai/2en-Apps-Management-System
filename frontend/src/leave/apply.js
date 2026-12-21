@@ -8,6 +8,7 @@ import {
 } from './core.js';
 import { navigate } from './router.js';
 import { submitLeaveRequest } from './api.js';
+import { renderLeaveBreakdown } from './utils.js';
 
 let submitting = false;
 
@@ -95,17 +96,18 @@ export function updateApply() {
   $('sumAfter').innerHTML = d.type === 'UL' ? 'Unlimited'
     : (after < 0 ? '<span style="color:var(--red)">' + fmtDays(after) + ' days</span>' : fmtDays(after) + ' days');
   $('sumBreakdown').innerHTML = c.lines.length
-    ? c.lines.map(l => {
-        const suffix = l.kind === 'ph' ? ' · PH' : l.kind === 'we' ? ' · WE' : '';
-        return '<span class="chip ' + l.kind + '" title="' + esc(l.label) + '">' + fmt(l.date) + ' · ' + (l.weight ? fmtDays(l.weight) + 'd' : '0d') + suffix + '</span>';
-      }).join('')
+    ? renderLeaveBreakdown(c.lines)
     : '<span class="muted tiny">Select dates to see day-by-day calculation.</span>';
+  $('sumBreakdown').style.display = c.lines.length > 7 ? 'block' : 'flex';
+  $('sumBreakdown').style.flexWrap = 'wrap';
+  $('sumBreakdown').style.gap = '8px';
+  $('sumBreakdown').style.minWidth = '0';
 
   let warn = '';
   if (c.ph) warn += '<div class="notice warn" style="margin-top:8px">' + ico('info') + '<div><b>' + c.ph + ' public holiday' + (c.ph > 1 ? 's' : '') + '</b> inside range — not deducted.</div></div>';
   if (c.we) warn += '<div class="notice" style="margin-top:8px">' + ico('info') + '<div>' + c.we + ' weekend day(s) included in the selected range.</div></div>';
   if (carryUsed > 0) warn += '<div class="notice warn" style="margin-top:8px">' + ico('info') + '<div><b>' + fmtDays(carryUsed) + ' day(s) from carry-forward ' + carry.from_year + '</b> — usable only until 31 Mar ' + carry.to_year + '. Any unused days are then gone.</div></div>';
-  if (after < 0 && !info.negative) warn += '<div class="notice err" style="margin-top:8px">' + ico('alert') + '<div>Insufficient balance — ' + d.type + ' does not allow a negative balance.</div></div>';
+  if (after < 0 && !info.negative) warn += '<div class="notice err" style="margin-top:8px">' + ico('alert') + '<div>Insufficient balance — ' + (TYPE_INFO[d.type]?.name || d.type) + ' does not allow a negative balance.</div></div>';
   if (c.days % 0.5 !== 0) warn += '<div class="notice err" style="margin-top:8px">Invalid half-day calculation.</div>';
   if (d.type === 'AL' && isProbation()) warn += '<div class="notice err" style="margin-top:8px">' + ico('alert') + '<div>Annual Leave is unavailable during probation — it accrues from month 7 of service.</div></div>';
   $('sumWarnings').innerHTML = warn;
@@ -114,17 +116,22 @@ export function updateApply() {
   const docNeeded = info.doc && c.days > 3;
   const ov = overlaps(d.start, d.end, d.editId, state.me);
   const noticeOk = !info.notice || need >= info.notice || d.waived;
+  const docLabel = d.type === 'ML'
+    ? 'Required (medical certificate / expected delivery date (EDD) letter)'
+    : (d.type === 'MC' || d.type === 'HL'
+      ? 'Required (MC for >3 days)'
+      : 'Required (supporting document)');
   const policy = [
     ['Notice period', d.waived ? 'WAIVED by authorised approver' : (info.notice ? info.notice + ' working days advance' + (d.start ? ' (' + need + ' available)' : '') : (d.type === 'EL' ? 'Post-approval allowed (24h)' : 'No minimum')), noticeOk],
     ['Substitute', info.substitute ? (d.handover ? 'Found — ' + d.handover + ' assigned before approval' : 'Required — find a substitute before approval') : 'Not required for this leave type', !info.substitute || !!d.handover],
     ['Approving manager', requireApprover() ? (d.approverManager ? 'Selected — ' + (managerNameFor(d.approverManager) || 'manager') : 'Required — select a department manager') : 'Not required for your role', !requireApprover() || !!d.approverManager],
     ['Balance', d.type === 'UL' ? 'Unpaid — discretionary' : fmtDays(available) + ' days available' + (usableCarry ? ' (incl. ' + fmtDays(usableCarry) + ' carry)' : ''), !info.negative ? after >= 0 : true],
-    ['Carry-forward', d.type !== 'AL'
-      ? 'Only Annual Leave can use carried days'
-      : (usableCarry > 0
+    ['Carry-forward', d.type === 'AL'
+      ? (usableCarry > 0
         ? fmtDays(usableCarry) + ' day(s) from ' + carry.from_year + ' · expires 31 Mar ' + carry.to_year
-        : 'Max ' + CARRY_MAX + ' days, only for leave starting 1 Jan – 31 Mar ' + carry.to_year), true],
-    ['Supporting document', docNeeded ? 'Required (MC for >3 days)' : 'Not required for this selection', !docNeeded || !!d.file],
+        : 'Max ' + CARRY_MAX + ' day(s) from last year, only for leave starting 1 Jan – 31 Mar ' + carry.to_year)
+      : ((info.accrual || 'N/A') + ' / ' + (info.carry && info.carry !== 'N/A' ? info.carry : 'No carry-forward')), true],
+    ['Supporting document', docNeeded ? docLabel : 'Not required for this selection', !docNeeded || !!d.file],
     ['Date overlap', ov.length ? ov.length + ' conflicting request(s) found' : 'No conflicting requests', ov.length === 0],
     ['Statutory basis', info.statutory ? 'Employment Act 1955 (Act 265)' : 'Company policy', true],
     ['Half-day option', 'Morning / afternoon session deducts 0.5 day', true]
@@ -145,7 +152,22 @@ export function renderApply() {
   if (d.end) $('applyEnd').value = d.end;
   $('applyReason').value = d.reason;
   $('charCount').textContent = d.reason.length;
-  $('fileLabel').innerHTML = d.file ? '<b>' + esc(d.file) + '</b> attached — click to replace' : 'Click to upload <b>MC / supporting file</b>';
+  const docHint = d.type === 'ML' ? 'medical certificate / expected delivery date (EDD) letter' : (d.type === 'MC' || d.type === 'HL' ? 'medical certificate / supporting file' : 'supporting file');
+  $('fileLabel').innerHTML = d.file ? '<b>' + esc(d.file) + '</b> attached — click to replace' : 'Click to upload <b>' + docHint + '</b>';
+  const fileHint = $('fileHint');
+  if (fileHint) {
+    if (d.type === 'ML') {
+      fileHint.textContent = 'Required for Maternity Leave (medical certificate / expected delivery date (EDD) letter).';
+    } else if (d.type === 'PL') {
+      fileHint.textContent = 'Required for Paternity Leave above 3 days (supporting document).';
+    } else if (d.type === 'MC' || d.type === 'HL') {
+      fileHint.textContent = 'Required for ' + (TYPE_INFO[d.type]?.name || d.type) + ' above 3 days (medical certificate).';
+    } else if (info.doc) {
+      fileHint.textContent = 'Required for ' + (TYPE_INFO[d.type]?.name || d.type) + ' above 3 days (supporting document).';
+    } else {
+      fileHint.textContent = 'Optional supporting document.';
+    }
+  }
   $('applySession').value = (d.startSession === d.endSession) ? d.startSession : 'FULL';
   const info = TYPE_INFO[d.type];
   $('applySummary').innerHTML = '<div class="card-head"><h3>Live summary</h3><span class="pill">Rule engine</span></div>' +
@@ -154,8 +176,8 @@ export function renderApply() {
     '<div class="sum-line"><span>Balance after approval</span><b id="sumAfter">—</b></div>' +
     '<div class="lbl" style="margin-top:12px">Day-by-day breakdown</div><div class="breakdown" id="sumBreakdown"></div><div id="sumWarnings"></div>';
   $('policyCard').innerHTML = '<div class="card-head"><h3>Policy check</h3>' + typePill(d) + '</div><ul class="policy-list" id="policyList"></ul>' +
-    '<div class="notice mt16">' + ico('info') + '<div><b>' + info.name + '</b> · ' + info.accrual + '<br><span class="tiny">' + info.carry + ' · ' + (info.paid ? 'Paid' : 'Unpaid') + '</span>' +
-    '<br><span class="tiny">Carry-forward: max ' + CARRY_MAX + ' day(s) from last year, usable 1 Jan – 31 Mar only; unused days expire after March.</span></div></div>';
+      '<div class="notice mt16">' + ico('info') + '<div><b>' + info.name + '</b> · ' + info.accrual + '<br><span class="tiny">' + ((info.carry && info.carry !== 'N/A') ? info.carry : 'No carry-forward') + ' · ' + (info.paid ? 'Paid' : 'Unpaid') + '</span>' +
+      (d.type === 'AL' ? '<br><span class="tiny">Carry-forward: max ' + CARRY_MAX + ' day(s) from last year, usable 1 Jan – 31 Mar only; unused days expire after March.</span>' : '') + '</div></div>';
   const del = delegationActive();
   if (del) $('policyCard').insertAdjacentHTML('beforeend', '<div class="notice warn mt16">' + ico('shuffle') + '<div><b>Approval delegated</b> to ' + esc(del.to) + ' until ' + fmt(del.until) + '.</div></div>');
   updateApply();
@@ -170,8 +192,8 @@ export function validateApply() {
   if (!d.reason.trim()) errs.push('Please enter a reason.');
   if (d.start && d.end && overlaps(d.start, d.end, d.editId, state.me).length) errs.push('Dates overlap with an existing pending/approved request.');
   if (info.notice && !d.waived && d.start && workingDaysUntil(d.start) < info.notice) errs.push('Notice period of ' + info.notice + ' working days is not met. Ask HR for a waiver.');
-  if (info.doc && c.days > 3 && !d.file) errs.push('Supporting document is required for ' + fmtDays(c.days) + ' days of ' + d.type + '.');
-  if (info.substitute && !d.handover) errs.push('Find a substitute (handover colleague) for ' + d.type + ' before approval.');
+  if (info.doc && c.days > 3 && !d.file) errs.push('Supporting document is required for ' + fmtDays(c.days) + ' days of ' + (TYPE_INFO[d.type]?.name || d.type) + (d.type === 'ML' ? ' (medical certificate / expected delivery date (EDD) letter).' : (d.type === 'MC' || d.type === 'HL' ? ' (medical certificate).' : '.')));
+  if (info.substitute && !d.handover) errs.push('Find a substitute (handover colleague) for ' + (TYPE_INFO[d.type]?.name || d.type) + ' before approval.');
   if (requireApprover() && !d.approverManager) errs.push('Please select an Approving Manager.');
   if (d.type === 'AL' && isProbation()) errs.push('Annual Leave is unavailable during probation — it accrues from month 7 of service.');
   if (!info.negative) {
@@ -180,7 +202,7 @@ export function validateApply() {
     const available = bal + (carry ? carry.usable : 0);
     if (c.days > available) errs.push(d.type === 'AL'
       ? 'Insufficient Annual Leave balance. Carry-forward (max ' + CARRY_MAX + ' days) is only usable for leave starting 1 Jan – 31 Mar.'
-      : 'Insufficient ' + d.type + ' balance.');
+      : 'Insufficient ' + (TYPE_INFO[d.type]?.name || d.type) + ' balance.');
   }
   return errs;
 }

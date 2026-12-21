@@ -149,9 +149,9 @@ export const screensHtml = `
                 <div class="file-drop" data-action="pick-file">
                   <input type="file" id="applyFile" style="display:none">
                   <svg class="ic"><use href="#i-up"/></svg>
-                  <div id="fileLabel">Click to upload <b>MC / supporting file</b></div>
+                  <div id="fileLabel">Click to upload <b>supporting file</b></div>
                 </div>
-                <div class="hint" id="fileHint">Required for Medical Leave (MC) above 3 days.</div>
+                <div class="hint" id="fileHint">Optional supporting document.</div>
               </div>
             </div>
             <div id="applyErrors"></div>

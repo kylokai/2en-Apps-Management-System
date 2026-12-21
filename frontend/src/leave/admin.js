@@ -2,7 +2,7 @@
 
 import {
   state, $, esc, ico, TYPE_INFO, ROLE_LABELS, allCodes, fmt, fmtDays, iso, TODAY,
-  typePill, leaveColorDot, toast, audit, openModal, closeModal, modalHead, deptScope,
+  typePill, leaveColorDot, leaveTypeName, toast, audit, openModal, closeModal, modalHead, deptScope,
   hydrate, carryInfo, CARRY_MAX
 } from './core.js';
 import { renderAll } from './router.js';

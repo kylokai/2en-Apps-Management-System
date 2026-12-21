@@ -2,12 +2,13 @@
 
 import {
   state, $, esc, ico, TYPE_INFO, fmt, fmtDays, hydrate,
-  statusTag, typePill, leaveTypeName, applicantHTML, initial, toast,
+  statusTag, typePill, leaveTypeName, applicantHTML, initial, toast, ROLE_LABELS,
   computeDays, canCancel, isGlobalRole, deptScope,
   openModal, closeModal, modalHead
 } from './core.js';
 import { navigate } from './router.js';
 import { cancelLeaveRequest } from './api.js';
+import { renderLeaveBreakdown } from './utils.js';
 
 const OPEN_STATUSES = ['DRAFT', 'PENDING'];
 const PAST_STATUSES = ['APPROVED', 'REJECTED', 'CANCELLED'];
@@ -58,36 +59,60 @@ function canView(r) {
 }
 
 export function requestDetail(id) {
-  const r = state.requests.find(x => x.id === id);
+  const r = state.requests.find(x => String(x.id) === String(id));
+  if (!r) { toast('Request not found.', 'bad'); return; }
   if (!canView(r)) { toast('You can only open requests you own or are assigned to review.', 'bad'); return; }
-  const c = computeDays(r.start, r.end, r.ss || 'FULL', r.es || 'FULL');
-  const daily = c.lines.map(l => '<span class="chip ' + (l.weight ? '' : l.kind) + '">' + fmt(l.date) + ' · ' + (l.weight ? fmtDays(l.weight) + 'd' : '0d · ' + (l.kind === 'ph' ? 'PH' : 'weekend')) + '</span>').join('');
-  const applicant = r.applicant || null;
-  const html = modalHead(r.id + ' · ' + leaveTypeName(r), false) +
-    '<div class="modal-body">' +
-    '<div style="margin-bottom:14px">' + statusTag(r.status) + ' ' + typePill(r) + (TYPE_INFO[r.type].statutory ? ' <span class="tag statutory">Statutory</span>' : ' <span class="tag policy">Policy</span>') + (r.waived ? ' <span class="tag pending">Notice waived</span>' : '') + '</div>' +
-    '<div class="lbl">Applicant details <span class="muted tiny">(staff record)</span></div>' + applicantHTML(applicant) +
-    '<div class="lbl" style="margin-top:14px">Request</div>' +
-    '<div class="detail-grid">' +
-      '<div><span>Period</span><b>' + fmt(r.start, { day: 'numeric', month: 'long', year: 'numeric' }) + ' → ' + fmt(r.end, { day: 'numeric', month: 'long', year: 'numeric' }) + '</b></div>' +
-      '<div><span>Total days</span><b>' + fmtDays(r.days) + ' day(s)</b></div>' +
-      '<div><span>Start / end session</span><b>' + (r.ss === 'FULL' ? 'Full day' : r.ss === 'AM' ? 'Morning (0.5)' : 'Afternoon (0.5)') + ' → ' + (r.es === 'FULL' ? 'Full day' : r.es === 'AM' ? 'Morning (0.5)' : 'Afternoon (0.5)') + '</b></div>' +
-      '<div><span>Handover</span><b>' + esc(r.handover || '—') + '</b></div>' +
-      '<div><span>Approving manager</span><b>' + esc((state.people.find(p => String(p.id) === String(r.approver_manager_id)) || {}).full_name || '—') + '</b></div>' +
-      '<div><span>Document</span><b>' + esc(r.file || '—') + '</b></div>' +
-      '<div><span>Submitted</span><b>' + esc(r.submitted) + '</b></div>' +
-      '<div><span>Workflow</span><b>' + (r.steps.length === 1 ? 'Single approval step' : 'Sequential · ' + r.steps.length + ' steps') + '</b></div>' +
-    '</div>' +
-    '<div class="lbl">Reason</div><div class="notice">' + esc(r.reason) + '</div>' +
-    '<div class="lbl" style="margin-top:14px">Day breakdown <span class="muted tiny">(leave_request_days)</span></div><div class="breakdown">' + daily + '</div>' +
-    '<div class="lbl" style="margin-top:10px">Approval timeline <span class="muted tiny">(leave_approvals)</span></div>' +
-    '<ul class="timeline">' + r.timeline.map(t => '<li class="' + (t.status === 'ok' ? 'ok' : t.status === 'bad' ? 'bad' : 'pend') + '"><b>' + esc(t.label) + '</b><span>' + esc(t.by) + ' · ' + esc(t.time) + '</span>' + (t.note && t.note !== '—' ? '<p>' + esc(t.note) + '</p>' : '') + '</li>').join('') + '</ul>' +
-    (r.status === 'PENDING' ? '<div class="notice warn">' + ico('clock') + '<div>Currently at <b>' + esc(r.steps[r.step - 1].name) + '</b>. Balance is debited only on final approval.</div></div>' : '') +
-    '</div><div class="modal-foot">' +
-      ((r.owner === state.me || isGlobalRole()) && ['DRAFT', 'REJECTED'].includes(r.status) ? '<button class="btn ghost" data-action="edit" data-id="' + r.id + '">Edit &amp; resubmit</button>' : '') +
-      (canCancel(r) && ['PENDING', 'DRAFT'].includes(r.status) ? '<button class="btn ghost" data-action="cancel" data-id="' + r.id + '">Cancel request</button>' : '') +
-      '<button class="btn primary" data-action="close-modal">Close</button></div>';
-  openModal(html, true);
+  try {
+    const c = computeDays(r.start, r.end, r.ss || 'FULL', r.es || 'FULL');
+    const daily = renderLeaveBreakdown((c && c.lines) || []);
+    const applicant = r.applicant || null;
+    const typeInfo = TYPE_INFO[r.type] || {};
+    const steps = Array.isArray(r.steps) ? r.steps : [];
+    const stepIndex = Math.max(0, (Number(r.step) || 1) - 1);
+    const current = steps[stepIndex] || steps[0] || null;
+    const timeline = Array.isArray(r.timeline) ? r.timeline : [];
+    const periodStart = r.start ? fmt(r.start, { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
+    const periodEnd = r.end ? fmt(r.end, { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
+    const head = modalHead((r.id || 'Request') + ' · ' + leaveTypeName(r), false);
+    const status = statusTag(r.status);
+    const pill = typePill(r);
+    const applicantBlock = applicantHTML(applicant);
+    const approver = (Array.isArray(state.people) ? state.people.find(p => String(p.id) === String(r.approver_manager_id)) : null) || {};
+    const timelineHtml = (timeline.map(t => {
+      const st = t && t.status === 'ok' ? 'ok' : t && t.status === 'bad' ? 'bad' : 'pend';
+      return '<li class="' + st + '"><b>' + esc((t && t.label) || 'Update') + '</b><span>' + esc((t && t.by) || '-') + ' · ' + esc((t && t.time) || '-') + '</span>' + (t && t.note && t.note !== '—' ? '<p>' + esc(t.note) + '</p>' : '') + '</li>';
+    }).join('') || '<li class="pend"><b>No timeline yet</b><span>—</span></li>');
+    const html = head +
+      '<div class="modal-body">' +
+      '<div style="margin-bottom:14px">' + status + ' ' + pill + (typeInfo.statutory ? ' <span class="tag statutory">Statutory</span>' : ' <span class="tag policy">Policy</span>') + (r.waived ? ' <span class="tag pending">Notice waived</span>' : '') + '</div>' +
+      '<div class="lbl">Applicant details <span class="muted tiny">(staff record)</span></div>' + applicantBlock +
+      '<div class="lbl" style="margin-top:14px">Request</div>' +
+      '<div class="detail-grid">' +
+        '<div><span>Period</span><b>' + periodStart + ' → ' + periodEnd + '</b></div>' +
+        '<div><span>Total days</span><b>' + fmtDays(r.days) + ' day(s)</b></div>' +
+        '<div><span>Start / end session</span><b>' + (r.ss === 'FULL' ? 'Full day' : r.ss === 'AM' ? 'Morning (0.5)' : 'Afternoon (0.5)') + ' → ' + (r.es === 'FULL' ? 'Full day' : r.es === 'AM' ? 'Morning (0.5)' : 'Afternoon (0.5)') + '</b></div>' +
+        '<div><span>Handover</span><b>' + esc(r.handover || '—') + '</b></div>' +
+        '<div><span>Approving manager</span><b>' + esc(approver.full_name || '—') + '</b></div>' +
+        '<div><span>Document</span><b>' + esc(r.file || '—') + '</b></div>' +
+        '<div><span>Submitted</span><b>' + esc(r.submitted || '—') + '</b></div>' +
+        '<div><span>Workflow</span><b>' + (steps.length === 1 ? 'Single approval step' : steps.length ? 'Sequential · ' + steps.length + ' steps' : '—') + '</b></div>' +
+      '</div>' +
+      '<div class="lbl">Reason</div><div class="notice">' + esc(r.reason || '—') + '</div>' +
+      '<div class="lbl" style="margin-top:14px">Day breakdown <span class="muted tiny">(leave_request_days)</span></div><div class="breakdown" style="min-width:0;overflow:visible;max-width:100%">' + daily + '</div>' +
+      '<div class="lbl" style="margin-top:10px">Approval timeline <span class="muted tiny">(leave_approvals)</span></div>' +
+      '<ul class="timeline">' + timelineHtml + '</ul>' +
+      (r.status === 'PENDING' && current ? '<div class="notice warn">' + ico('clock') + '<div>Currently at <b>' + esc(current.name || (ROLE_LABELS && ROLE_LABELS[current.role]) || 'Approver') + '</b>. Balance is debited only on final approval.</div></div>' : '') +
+      '</div><div class="modal-foot">' +
+        ((r.owner === state.me || isGlobalRole()) && ['DRAFT', 'REJECTED'].includes(r.status) ? '<button class="btn ghost" data-action="edit" data-id="' + r.id + '">Edit &amp; resubmit</button>' : '') +
+        (canCancel(r) && ['PENDING', 'DRAFT'].includes(r.status) ? '<button class="btn ghost" data-action="cancel" data-id="' + r.id + '">Cancel request</button>' : '') +
+        '<button class="btn primary" data-action="close-modal">Close</button></div>';
+    openModal(html, true);
+  } catch (err) {
+    console.error('requestDetail open failed', err, r);
+    const msg = (err && (err.stack || err.message || String(err))) || 'Unknown error';
+    toast('Could not open request details: ' + ((err && err.message) || String(err)), 'bad');
+    if (typeof window !== 'undefined') window.__leaveLastDetailError = msg;
+  }
 }
 
 export function cancelRequest(id) {

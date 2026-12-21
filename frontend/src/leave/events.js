@@ -48,6 +48,16 @@ export function bindEvents() {
         break;
       }
       case 'close-modal': closeModal(); break;
+      case 'toggle-breakdown': {
+        const wrap = el.closest('.breakdown');
+        if (!wrap) break;
+        const rest = wrap.querySelector('.breakdown-rest');
+        if (!rest) break;
+        const open = rest.style.display !== 'none';
+        rest.style.display = open ? 'none' : '';
+        el.textContent = open ? (el.dataset.more || 'Show all') : (el.dataset.less || 'Collapse');
+        break;
+      }
       case 'toggle-dark': {
         window.dispatchEvent(new CustomEvent('leave:toggle-dark'));
         break;

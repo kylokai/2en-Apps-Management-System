@@ -3,7 +3,7 @@
 import {
   state, $, esc, ico, TYPE_INFO, allCodes, fmt, fmtDays, iso, TODAY,
   statusTag, upcomingPH, pendingQueue, isGlobalRole,
-  leaveColorKey, leaveColorStyle, leaveTypeLabel
+  leaveColorKey, leaveColorStyle, leaveTypeLabel, leaveTypeName
 } from './core.js';
 
 export function renderDashboard() {
