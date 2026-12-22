@@ -50,29 +50,46 @@ class LeaveSeeder extends Seeder
             ->update(['employment_status' => 'Terminated', 'deleted_at' => now()]);
 
         DB::table('notifications')->delete();
-        Holiday::query()->delete();
         LeaveRequest::query()->delete();
 
         $holidays = [
-            ['H1', '2026-08-31', 'National Day (Merdeka)', 'Federal', 'All', '—'],
-            ['H2', '2026-09-16', 'Malaysia Day', 'Federal', 'All', '—'],
-            ['H3', '2026-11-08', 'Deepavali', 'State', 'SEL, WLY', '—'],
+            ['H1', '2026-08-31', 'National Day (Merdeka)', 'Federal', 'All', '-'],
+            ['H2', '2026-09-16', 'Malaysia Day', 'Federal', 'All', '-'],
+            ['H3', '2026-11-08', 'Deepavali', 'State', 'SEL, WLY', '-'],
             ['H4', '2026-11-28', 'Company Closure Day', 'Company', 'All', '2026-11-30'],
-            ['H5', '2026-12-25', 'Christmas Day', 'Federal', 'All', '—'],
-            ['H6', '2027-01-01', "New Year's Day", 'Federal', 'All', '—'],
+            ['H5', '2026-12-25', 'Christmas Day', 'Federal', 'All', '-'],
+            ['H6', '2027-01-01', "New Year's Day", 'Federal', 'All', '-'],
+            ['H7', '2027-01-22', 'Thaipusam', 'State', 'SEL, WLY', '-'],
+            ['H8', '2027-02-01', 'Federal Territory Day', 'State', 'WLY', '-'],
+            ['H9', '2027-02-06', 'Chinese New Year', 'Federal', 'All', '-'],
+            ['H10', '2027-02-07', 'Chinese New Year (2nd Day)', 'Federal', 'All', '-'],
+            ['H11', '2027-02-24', 'Nuzul Al-Quran', 'State', 'SEL, WLY', '-'],
+            ['H12', '2027-03-10', 'Hari Raya Aidilfitri', 'Federal', 'All', '-'],
+            ['H13', '2027-03-11', 'Hari Raya Aidilfitri (2nd Day)', 'Federal', 'All', '-'],
+            ['H14', '2027-05-01', 'Labour Day', 'Federal', 'All', '-'],
+            ['H15', '2027-05-17', 'Hari Raya Haji', 'Federal', 'All', '-'],
+            ['H16', '2027-05-20', 'Wesak Day', 'Federal', 'All', '-'],
+            ['H17', '2027-06-07', "Yang di-Pertuan Agong's Birthday", 'Federal', 'All', '-'],
+            ['H18', '2027-08-31', 'National Day (Merdeka)', 'Federal', 'All', '-'],
+            ['H19', '2027-09-16', 'Malaysia Day', 'Federal', 'All', '-'],
+            ['H20', '2027-10-28', 'Deepavali', 'Federal', 'All', '-'],
+            ['H21', '2027-12-11', "Sultan of Selangor's Birthday", 'State', 'SEL', '-'],
+            ['H22', '2027-12-25', 'Christmas Day', 'Federal', 'All', '-'],
         ];
 
         foreach ($holidays as $holiday) {
-            Holiday::create([
-                'id' => $holiday[0],
-                'holiday_date' => $holiday[1],
-                'name' => $holiday[2],
-                'source' => $holiday[3],
-                'state_scope' => $holiday[4],
-                'repl_date' => $holiday[5],
-                'year' => (int) substr($holiday[1], 0, 4),
-                'created_by' => $employeeIds['hr'],
-            ]);
+            Holiday::updateOrCreate(
+                ['id' => $holiday[0]],
+                [
+                    'holiday_date' => $holiday[1],
+                    'name' => $holiday[2],
+                    'source' => $holiday[3],
+                    'state_scope' => $holiday[4],
+                    'repl_date' => $holiday[5],
+                    'year' => (int) substr($holiday[1], 0, 4),
+                    'created_by' => $employeeIds['hr'],
+                ]
+            );
         }
 
         $requests = [
@@ -90,8 +107,8 @@ class LeaveSeeder extends Seeder
                 'step' => 2,
                 'submitted' => '17 Nov 2026, 09:12',
                 'steps' => [
-                    ['name' => 'Substitute · Muhammad Arif Bin Kamal', 'role' => 'staff', 'status' => 'approved'],
-                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'pending'],
+                    ['name' => 'Substitute - Muhammad Arif Bin Kamal', 'role' => 'staff', 'status' => 'approved'],
+                    ['name' => 'Department Manager - Lim Wei Jian', 'role' => 'manager', 'status' => 'pending'],
                     ['name' => 'HR Admin', 'role' => 'hr_admin', 'status' => 'pending'],
                 ],
                 'timeline' => [
@@ -133,7 +150,7 @@ class LeaveSeeder extends Seeder
                 'step' => 1,
                 'submitted' => '16 Nov 2026, 16:40',
                 'steps' => [
-                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'pending'],
+                    ['name' => 'Department Manager - Lim Wei Jian', 'role' => 'manager', 'status' => 'pending'],
                 ],
                 'timeline' => [
                     ['label' => 'Submitted', 'by' => 'Siti Aminah Binti Osman', 'status' => 'ok', 'time' => '16 Nov 16:40', 'note' => 'HR Admin leave routes to own department manager'],
@@ -173,8 +190,8 @@ class LeaveSeeder extends Seeder
                 'step' => 3,
                 'submitted' => '02 Nov 2026, 10:00',
                 'steps' => [
-                    ['name' => 'Substitute · Aina Binti Rahman', 'role' => 'staff', 'status' => 'approved'],
-                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'approved'],
+                    ['name' => 'Substitute - Aina Binti Rahman', 'role' => 'staff', 'status' => 'approved'],
+                    ['name' => 'Department Manager - Lim Wei Jian', 'role' => 'manager', 'status' => 'approved'],
                     ['name' => 'HR Admin', 'role' => 'hr_admin', 'status' => 'approved'],
                 ],
                 'timeline' => [
@@ -198,12 +215,12 @@ class LeaveSeeder extends Seeder
                 'step' => 3,
                 'submitted' => '25 Sep 2026, 14:22',
                 'steps' => [
-                    ['name' => 'Substitute · Muhammad Arif Bin Kamal', 'role' => 'staff', 'status' => 'approved'],
-                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'approved'],
+                    ['name' => 'Substitute - Muhammad Arif Bin Kamal', 'role' => 'staff', 'status' => 'approved'],
+                    ['name' => 'Department Manager - Lim Wei Jian', 'role' => 'manager', 'status' => 'approved'],
                     ['name' => 'HR Admin', 'role' => 'hr_admin', 'status' => 'approved'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Aina Binti Rahman', 'status' => 'ok', 'time' => '25 Sep 14:22', 'note' => '—'],
+                    ['label' => 'Submitted', 'by' => 'Aina Binti Rahman', 'status' => 'ok', 'time' => '25 Sep 14:22', 'note' => '-'],
                     ['label' => 'Substitute assigned', 'by' => 'Aina Binti Rahman', 'status' => 'ok', 'time' => '25 Sep 14:22', 'note' => 'Handover to Muhammad Arif Bin Kamal'],
                     ['label' => 'Department Manager approved', 'by' => 'Lim Wei Jian', 'status' => 'ok', 'time' => '26 Sep 09:00', 'note' => 'Approved'],
                     ['label' => 'HR Admin approved', 'by' => 'Siti Aminah Binti Osman', 'status' => 'ok', 'time' => '26 Sep 15:30', 'note' => 'Ledger debited 3 days'],
@@ -212,7 +229,7 @@ class LeaveSeeder extends Seeder
             [
                 'id' => 'REQ-2026-0132',
                 'employee_key' => 'staff',
-                'handover' => '—',
+                'handover' => '-',
                 'type' => 'UL',
                 'start' => '2026-06-12',
                 'end' => '2026-06-12',
@@ -223,17 +240,17 @@ class LeaveSeeder extends Seeder
                 'step' => 1,
                 'submitted' => '11 Jun 2026, 09:40',
                 'steps' => [
-                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'rejected'],
+                    ['name' => 'Department Manager - Lim Wei Jian', 'role' => 'manager', 'status' => 'rejected'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Aina Binti Rahman', 'status' => 'ok', 'time' => '11 Jun 09:40', 'note' => '—'],
+                    ['label' => 'Submitted', 'by' => 'Aina Binti Rahman', 'status' => 'ok', 'time' => '11 Jun 09:40', 'note' => '-'],
                     ['label' => 'Department Manager rejected', 'by' => 'Lim Wei Jian', 'status' => 'bad', 'time' => '12 Jun 11:20', 'note' => 'Insufficient coverage that week'],
                 ],
             ],
             [
                 'id' => 'REQ-2026-0130',
                 'employee_key' => 'intern',
-                'handover' => '—',
+                'handover' => '-',
                 'type' => 'UL',
                 'start' => '2026-09-20',
                 'end' => '2026-09-20',
@@ -244,10 +261,10 @@ class LeaveSeeder extends Seeder
                 'step' => 1,
                 'submitted' => '18 Sep 2026, 11:02',
                 'steps' => [
-                    ['name' => 'Department Manager · Lim Wei Jian', 'role' => 'manager', 'status' => 'rejected'],
+                    ['name' => 'Department Manager - Lim Wei Jian', 'role' => 'manager', 'status' => 'rejected'],
                 ],
                 'timeline' => [
-                    ['label' => 'Submitted', 'by' => 'Muhammad Arif Bin Kamal', 'status' => 'ok', 'time' => '18 Sep 11:02', 'note' => '—'],
+                    ['label' => 'Submitted', 'by' => 'Muhammad Arif Bin Kamal', 'status' => 'ok', 'time' => '18 Sep 11:02', 'note' => '-'],
                     ['label' => 'Department Manager rejected', 'by' => 'Lim Wei Jian', 'status' => 'bad', 'time' => '18 Sep 13:40', 'note' => 'Insufficient coverage that week'],
                 ],
             ],
@@ -255,7 +272,7 @@ class LeaveSeeder extends Seeder
 
         foreach ($requests as $request) {
             $owner = Employee::findOrFail($employeeIds[$request['employee_key']]);
-            $handoverEmployee = $request['handover'] !== '—'
+            $handoverEmployee = $request['handover'] !== '-'
                 ? Employee::where('full_name', $request['handover'])->first()
                 : null;
 
@@ -273,7 +290,7 @@ class LeaveSeeder extends Seeder
                 'end_session' => 'FULL',
                 'days' => $request['days'],
                 'reason' => $request['reason'],
-                'handover' => $request['handover'] === '—' ? '' : $request['handover'],
+                'handover' => $request['handover'] === '-' ? '' : $request['handover'],
                 'file_name' => $request['file'],
                 'waived' => false,
                 'carry_days' => 0,
