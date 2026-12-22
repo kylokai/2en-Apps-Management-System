@@ -25,7 +25,7 @@ export const TYPE_INFO = {
   UL: { name: 'Unpaid Leave', ms: 'Cuti Tanpa Gaji', color: '#EF4444', daysText: '', substitute: true, statutory: false, notice: 7, negative: true, doc: false, carry: 'N/A', accrual: 'Discretionary', paid: false },
   PL: { name: 'Paternity Leave', ms: 'Cuti Bapa', color: '#4C8BF5', daysText: '(3d)', substitute: true, statutory: true, notice: 7, negative: false, doc: true, carry: 'N/A', accrual: 'Per birth', paid: true },
   ML: { name: 'Maternity Leave', ms: 'Cuti Bersalin', color: '#9B6DC6', daysText: '(60d)', substitute: true, statutory: true, notice: 30, negative: false, doc: true, carry: 'N/A', accrual: 'Per birth', paid: true },
-  CL: { name: 'Compositional leave', ms: 'Cuti Komposisi', color: '#D68910', daysText: '(3d)', substitute: false, statutory: false, notice: 0, negative: false, doc: false, carry: 'N/A', accrual: 'Company benefit', paid: true },
+  CL: { name: 'Compassionate Leave', ms: 'Cuti Ihsan', color: '#D68910', daysText: '(3d)', substitute: false, statutory: false, notice: 0, negative: false, doc: false, carry: 'N/A', accrual: 'Company benefit', paid: true },
   HL: { name: 'Hospital Leave', ms: 'Cuti Hospital', color: '#5D6D7E', daysText: '(30d)', substitute: false, statutory: false, notice: 0, negative: false, doc: true, carry: 'N/A', accrual: 'Company benefit', paid: true }
 };
 TYPE_INFO.UL.displayCode = 'UPL';
@@ -192,7 +192,7 @@ export const state = {
     { code: 'UL', name: 'Unpaid Leave', ent: 0, accrual: 'Discretionary', carry: 'N/A', notice: 7, statutory: false, paid: false, active: true, negative: true, doc: false, substitute: true },
     { code: 'PL', name: 'Paternity Leave', ent: 3, accrual: 'Per birth', carry: 'N/A', notice: 7, statutory: true, paid: true, active: true, negative: false, doc: true, substitute: true },
     { code: 'ML', name: 'Maternity Leave', ent: 60, accrual: 'Per birth', carry: 'N/A', notice: 30, statutory: true, paid: true, active: true, negative: false, doc: true, substitute: true },
-    { code: 'CL', name: 'Compositional leave', ent: 3, accrual: 'Company benefit', carry: 'N/A', notice: 0, statutory: false, paid: true, active: true, negative: false, doc: false, substitute: false },
+    { code: 'CL', name: 'Compassionate Leave', ent: 3, accrual: 'Company benefit', carry: 'N/A', notice: 0, statutory: false, paid: true, active: true, negative: false, doc: false, substitute: false },
     { code: 'HL', name: 'Hospital Leave', ent: 30, accrual: 'Company benefit', carry: 'N/A', notice: 0, statutory: false, paid: true, active: true, negative: false, doc: true, substitute: false }
   ],
 
@@ -217,7 +217,13 @@ export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '
 export const ico = (n, cls = '') => '<svg class="ic ' + cls + '"><use href="#i-' + n + '"/></svg>';
 /* Email is stored normally but displayed without the @ marker, as requested. */
 export const showEmail = email => String(email || '—').replace('@', ' [at] ');
-export const fmtDays = n => String(Number(n));
+export const fmtDays = n => {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return '0';
+  const rounded = Math.round(num * 10) / 10;
+  return String(Object.is(rounded, -0) ? 0 : rounded);
+};
+export const dayUnit = n => (Number(n) === 1 ? 'day' : 'days');
 
 /* Carry-forward policy: at most 2 days from the previous year, and they can
  * only be consumed by leave starting in January, February or March. */

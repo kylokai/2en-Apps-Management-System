@@ -1,29 +1,62 @@
 /* dashboard.js — role-aware overview cards and approval queue. */
 
 import {
-  state, $, esc, ico, TYPE_INFO, allCodes, fmt, fmtDays, iso, TODAY,
+  state, $, esc, ico, TYPE_INFO, allCodes, fmt, fmtDays, dayUnit, iso, TODAY,
   statusTag, upcomingPH, pendingQueue, isGlobalRole,
-  leaveColorKey, leaveColorStyle, leaveTypeLabel, leaveTypeName
+  leaveColorKey, leaveColorStyle, leaveTypeLabel, leaveTypeName, carryInfo
 } from './core.js';
 
 export function renderDashboard() {
   const balance = state.balances[state.me] || {};
   const person = state.user || {};
   const probation = !!person.probation;
+  const carry = carryInfo(null);
   $('balanceCards').innerHTML = ['AL', 'MC', 'EL', 'RL', 'PL', 'ML', 'CL', 'HL'].map(c => {
     const info = TYPE_INFO[c];
     const value = balance[c] || 0;
     const locked = c === 'AL' && probation;
     const used = c === 'AL' ? Number(person.al_used || 0) : c === 'MC' ? 2 : 0;
-    const total = c === 'AL' ? Number(person.al_accrued || 0) : (value + used);
-    const pct = total ? Math.round(value / total * 100) : 0;
+    const accrued = c === 'AL' ? Number(person.al_accrued || 0) : (value + used);
+    const yearlyEntitlement = c === 'AL' ? Number(person.al_entitlement || 0) : (value + used);
+    const pct = c === 'AL'
+      ? (yearlyEntitlement ? Math.max(0, Math.min(100, (accrued / yearlyEntitlement) * 100)) : 0)
+      : (accrued ? Math.max(0, Math.min(100, (value / accrued) * 100)) : 0);
     const hasEnt = ['AL', 'MC', 'PL', 'ML', 'CL', 'HL'].includes(c);
-    const meta = locked
-      ? 'Locked during probation — accrues from month 7'
-      : (hasEnt ? 'of ' + fmtDays(total) + ' days entitlement' : (c === 'RL' ? 'Expires in 6 months' : 'Company benefit'));
+    let meta = locked
+      ? 'Locked during probation - accrues from month 7'
+      : (c === 'AL'
+        ? (fmtDays(accrued) + ' accrued so far · ' + fmtDays(yearlyEntitlement) + ' ' + dayUnit(yearlyEntitlement) + ' yearly entitlement')
+        : (hasEnt ? 'of ' + fmtDays(yearlyEntitlement) + ' ' + dayUnit(yearlyEntitlement) + ' entitlement' : (c === 'RL' ? 'Expires in 6 months' : 'Company benefit')));
+    if (c === 'AL' && Number(carry.days || 0) > 0) {
+      const remaining = Number(carry.available || 0);
+      const fromYear = Number(carry.from_year || 0);
+      const toYear = Number(carry.to_year || (fromYear ? fromYear + 1 : 0));
+      const month = TODAY.getMonth() + 1;
+      const year = TODAY.getFullYear();
+      const inWindow = toYear > 0 && year === toYear && month >= 1 && month <= 3;
+      const pastWindow = toYear > 0 && (year > toYear || (year === toYear && month > 3));
+      let carryNote = '';
+      let carryStyle = 'margin-top:4px;font-size:11px;font-weight:500;line-height:1.3;';
+      let carryTitle = '';
+      if (remaining <= 0) {
+        carryNote = 'Carry (' + esc(String(fromYear)) + ') used up';
+        carryStyle += 'color:#6B7280;';
+      } else if (inWindow) {
+        carryNote = '+' + fmtDays(remaining) + ' carry (' + esc(String(fromYear)) + ') · Exp 31 Mar ' + esc(String(toYear));
+        carryStyle += 'color:var(--green);';
+      } else if (pastWindow) {
+        carryNote = fmtDays(remaining) + ' carry (' + esc(String(fromYear)) + ') · Expired';
+        carryStyle += 'color:#B91C1C;';
+        carryTitle = 'Expired on 31 Mar ' + String(toYear);
+      } else {
+        carryNote = '+' + fmtDays(remaining) + ' carry (' + esc(String(fromYear)) + ') · Exp 31 Mar ' + esc(String(toYear));
+        carryStyle += 'color:var(--green);';
+      }
+      meta += '<div class="tiny" style="' + carryStyle + '"' + (carryTitle ? ' title="' + esc(carryTitle) + '"' : '') + '>' + carryNote + '</div>';
+    }
     return '<div class="card balance-card' + (locked ? ' locked' : '') + '"' + (locked ? ' title="Annual Leave is locked during probation."' : '') + '><div class="code leave-color-code" data-leave-color="' + esc(leaveColorKey(c)) + '" style="' + leaveColorStyle(c) + '">' + esc(leaveTypeLabel(c)) + '</div><div class="name">' + esc(info.name) + '</div>' +
-      '<div class="num">' + fmtDays(value) + '<small> days</small></div>' +
-      '<div class="bar"><i style="--bar-w:' + (locked ? 0 : pct) + '%;background:' + info.color + '"></i></div>' +
+      '<div class="num">' + fmtDays(value) + '<small> ' + dayUnit(value) + '</small></div>' +
+      '<div class="bar"><i style="--bar-w:' + (locked ? 0 : pct.toFixed(1)) + '%;background:' + info.color + '"></i></div>' +
       '<div class="meta">' + meta + '</div></div>';
   }).join('');
 
@@ -35,6 +68,7 @@ export function renderDashboard() {
   const onLeaveToday = state.requests.filter(r => r.status === 'APPROVED' && iso(TODAY) >= r.start && iso(TODAY) <= r.end &&
     (isGlobalRole() || r.dept === dept)).length;
 
+  const activeYear = TODAY.getFullYear();
   let stats;
   if (isGlobalRole()) {
     const liability = Object.values(state.balances).reduce((a, x) => a + (x.AL || 0), 0);
@@ -47,12 +81,12 @@ export function renderDashboard() {
     stats = [
       ['y', 'inbox', pendingQueue('manager').length, 'Requests to review'],
       ['', 'cal', deptRequests.filter(r => r.status === 'APPROVED' && iso(TODAY) >= r.start && iso(TODAY) <= r.end).length, 'Team on leave today'],
-      ['g', 'check', deptRequests.filter(r => r.status === 'APPROVED').length, 'Team approved (2026)']
+      ['g', 'check', deptRequests.filter(r => r.status === 'APPROVED').length, 'Team approved (' + activeYear + ')']
     ];
   } else {
     stats = [
       ['y', 'clock', myPending, 'Pending requests'],
-      ['g', 'check', myApproved, 'Approved in 2026'],
+      ['g', 'check', myApproved, 'Approved in ' + activeYear],
       ['', 'cal', fmtDays(balance.AL || 0), 'Annual leave left']
     ];
   }

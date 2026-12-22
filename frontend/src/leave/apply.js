@@ -144,16 +144,23 @@ export function updateApply() {
 }
 
 export function renderApply() {
+  const d = state.draft;
+  if (!TYPE_INFO[d.type]) d.type = 'AL';
+  const info = TYPE_INFO[d.type];
   renderTypeGrid();
   renderHandover();
   renderApprover();
-  const d = state.draft;
-  if (d.start) $('applyStart').value = d.start;
-  if (d.end) $('applyEnd').value = d.end;
-  $('applyReason').value = d.reason;
-  $('charCount').textContent = d.reason.length;
+  const start = $('applyStart');
+  const end = $('applyEnd');
+  if (start) start.value = d.start || '';
+  if (end) end.value = d.end || '';
+  const reason = $('applyReason');
+  if (reason) reason.value = d.reason || '';
+  const charCount = $('charCount');
+  if (charCount) charCount.textContent = String((d.reason || '').length);
   const docHint = d.type === 'ML' ? 'medical certificate / expected delivery date (EDD) letter' : (d.type === 'MC' || d.type === 'HL' ? 'medical certificate / supporting file' : 'supporting file');
-  $('fileLabel').innerHTML = d.file ? '<b>' + esc(d.file) + '</b> attached — click to replace' : 'Click to upload <b>' + docHint + '</b>';
+  const fileLabel = $('fileLabel');
+  if (fileLabel) fileLabel.innerHTML = d.file ? '<b>' + esc(d.file) + '</b> attached - click to replace' : 'Click to upload <b>' + docHint + '</b>';
   const fileHint = $('fileHint');
   if (fileHint) {
     if (d.type === 'ML') {
@@ -161,25 +168,31 @@ export function renderApply() {
     } else if (d.type === 'PL') {
       fileHint.textContent = 'Required for Paternity Leave above 3 days (supporting document).';
     } else if (d.type === 'MC' || d.type === 'HL') {
-      fileHint.textContent = 'Required for ' + (TYPE_INFO[d.type]?.name || d.type) + ' above 3 days (medical certificate).';
+      fileHint.textContent = 'Required for ' + (info.name || d.type) + ' above 3 days (medical certificate).';
     } else if (info.doc) {
-      fileHint.textContent = 'Required for ' + (TYPE_INFO[d.type]?.name || d.type) + ' above 3 days (supporting document).';
+      fileHint.textContent = 'Required for ' + (info.name || d.type) + ' above 3 days (supporting document).';
     } else {
       fileHint.textContent = 'Optional supporting document.';
     }
   }
-  $('applySession').value = (d.startSession === d.endSession) ? d.startSession : 'FULL';
-  const info = TYPE_INFO[d.type];
-  $('applySummary').innerHTML = '<div class="card-head"><h3>Live summary</h3><span class="pill">Rule engine</span></div>' +
-    '<div class="summary-big"><span id="sumDays">0</span><small>days requested</small></div>' +
-    '<div class="sum-line"><span>Balance before</span><b id="sumBefore">—</b></div>' +
-    '<div class="sum-line"><span>Balance after approval</span><b id="sumAfter">—</b></div>' +
-    '<div class="lbl" style="margin-top:12px">Day-by-day breakdown</div><div class="breakdown" id="sumBreakdown"></div><div id="sumWarnings"></div>';
-  $('policyCard').innerHTML = '<div class="card-head"><h3>Policy check</h3>' + typePill(d) + '</div><ul class="policy-list" id="policyList"></ul>' +
+  const session = $('applySession');
+  if (session) session.value = (d.startSession === d.endSession) ? d.startSession : 'FULL';
+  const summary = $('applySummary');
+  if (summary) {
+    summary.innerHTML = '<div class="card-head"><h3>Live summary</h3><span class="pill">Rule engine</span></div>' +
+      '<div class="summary-big"><span id="sumDays">0</span><small>days requested</small></div>' +
+      '<div class="sum-line"><span>Balance before</span><b id="sumBefore">-</b></div>' +
+      '<div class="sum-line"><span>Balance after approval</span><b id="sumAfter">-</b></div>' +
+      '<div class="lbl" style="margin-top:12px">Day-by-day breakdown</div><div class="breakdown" id="sumBreakdown"></div><div id="sumWarnings"></div>';
+  }
+  const policyCard = $('policyCard');
+  if (policyCard) {
+    policyCard.innerHTML = '<div class="card-head"><h3>Policy check</h3>' + typePill(d) + '</div><ul class="policy-list" id="policyList"></ul>' +
       '<div class="notice mt16">' + ico('info') + '<div><b>' + info.name + '</b> · ' + info.accrual + '<br><span class="tiny">' + ((info.carry && info.carry !== 'N/A') ? info.carry : 'No carry-forward') + ' · ' + (info.paid ? 'Paid' : 'Unpaid') + '</span>' +
-      (d.type === 'AL' ? '<br><span class="tiny">Carry-forward: max ' + CARRY_MAX + ' day(s) from last year, usable 1 Jan – 31 Mar only; unused days expire after March.</span>' : '') + '</div></div>';
-  const del = delegationActive();
-  if (del) $('policyCard').insertAdjacentHTML('beforeend', '<div class="notice warn mt16">' + ico('shuffle') + '<div><b>Approval delegated</b> to ' + esc(del.to) + ' until ' + fmt(del.until) + '.</div></div>');
+      (d.type === 'AL' ? '<br><span class="tiny">Carry-forward: max ' + CARRY_MAX + ' day(s) from last year, usable 1 Jan - 31 Mar only; unused days expire after March.</span>' : '') + '</div></div>';
+    const del = delegationActive();
+    if (del) policyCard.insertAdjacentHTML('beforeend', '<div class="notice warn mt16">' + ico('shuffle') + '<div><b>Approval delegated</b> to ' + esc(del.to) + ' until ' + fmt(del.until) + '.</div></div>');
+  }
   updateApply();
 }
 

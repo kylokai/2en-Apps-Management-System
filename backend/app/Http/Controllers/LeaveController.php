@@ -753,6 +753,7 @@ class LeaveController extends Controller
             'carry_json' => is_array($employee->carry_json) ? $employee->carry_json : ['from_year' => 0, 'days' => 0, 'used' => 0],
             'probation' => $al['probation'],
             'months_of_service' => $al['months_of_service'],
+            'al_entitlement' => $al['entitlement'],
             'al_accrued' => $al['accrued'],
             'al_used' => $al['used'],
             'al_pending' => $al['pending'],
@@ -1415,15 +1416,33 @@ class LeaveController extends Controller
         $hire = $employee->hire_date ? Carbon::parse($employee->hire_date) : null;
         $months = 0;
         $probation = false;
+        $entitlement = 10.0;
         $accrued = 0.0;
 
         if ($hire) {
             $probationEnd = $hire->copy()->addMonthsNoOverflow(6);
             $months = (int) floor($hire->diffInMonths($asOf));
             $probation = $asOf->lt($probationEnd);
-            if (! $probation) {
-                $accruedMonths = (int) floor($probationEnd->diffInMonths($asOf)) + 1;
-                $accrued = (float) min(10, max(0, $accruedMonths));
+
+            $serviceYears = $hire->diffInYears($asOf);
+            if ($serviceYears >= 5) {
+                $entitlement = 16.0;
+            } elseif ($serviceYears >= 2) {
+                $entitlement = 12.0;
+            } else {
+                $entitlement = 8.0;
+            }
+
+            $yearStart = $asOf->copy()->startOfYear();
+            $yearEnd = $asOf->copy()->endOfYear();
+            $accrualStart = $probationEnd->gt($yearStart) ? $probationEnd->copy()->startOfMonth() : $yearStart->copy();
+            $accrualEnd = $asOf->copy()->startOfMonth();
+
+            if (! $probation && $accrualEnd->gte($accrualStart)) {
+                $eligibleMonths = (int) $accrualStart->diffInMonths($accrualEnd) + 1;
+                $maxMonths = (int) $accrualStart->diffInMonths($yearEnd->copy()->startOfMonth()) + 1;
+                $eligibleMonths = max(0, min($eligibleMonths, $maxMonths, 12));
+                $accrued = round(min($entitlement, ($entitlement / 12) * $eligibleMonths), 1);
             }
         }
 
@@ -1436,13 +1455,15 @@ class LeaveController extends Controller
                 ->where('type', 'AL')
                 ->whereIn('status', ['APPROVED', 'PENDING'])
                 ->whereBetween('start_date', [$yearStart, $yearEnd])
-                ->get(['status', 'days']);
+                ->get(['status', 'days', 'carry_days']);
 
             foreach ($rows as $row) {
+                $carryPortion = min((float) $row->days, max(0, (float) ($row->carry_days ?? 0)));
+                $balancePortion = max(0, (float) $row->days - $carryPortion);
                 if ($row->status === 'APPROVED') {
-                    $used += (float) $row->days;
+                    $used += $balancePortion;
                 } elseif ($row->status === 'PENDING') {
-                    $pending += (float) $row->days;
+                    $pending += $balancePortion;
                 }
             }
         }
@@ -1452,6 +1473,7 @@ class LeaveController extends Controller
         return [
             'months_of_service' => $months,
             'probation' => $probation,
+            'entitlement' => $entitlement,
             'accrued' => $accrued,
             'used' => round($used, 1),
             'pending' => round($pending, 1),
