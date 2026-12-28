@@ -31,6 +31,7 @@ Route::prefix('leaves')->group(function () {
 
 Route::prefix('attendances')->group(function () {
     Route::get('/', [AttendanceController::class, 'index']);
+    Route::post('/preview', [AttendanceController::class, 'previewFiles']);
     Route::post('/import', [AttendanceController::class, 'importExcel']);
     Route::post('/logs/{id}/revise', [AttendanceController::class, 'reviseLog']);
     Route::delete('/{id}', [AttendanceController::class, 'destroy']);
