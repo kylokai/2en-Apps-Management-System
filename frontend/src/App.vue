@@ -17,6 +17,39 @@ const darkMode = ref(false);
 const health = ref(null);
 const staffList = ref([]);
 const toastMsg = ref('');
+const toastType = ref('info'); // 'success' | 'error' | 'warning' | 'info'
+
+const toastStyle = computed(() => {
+  const map = {
+    success: { bg: '#ECFDF5', border: '#10B981', text: '#065F46' },
+    error:   { bg: '#FEF2F2', border: '#EF4444', text: '#991B1B' },
+    warning: { bg: '#FFFBEB', border: '#F59E0B', text: '#92400E' },
+    info:    { bg: '#EFF6FF', border: '#3B82F6', text: '#1E40AF' }
+  };
+  const s = map[toastType.value] || map.info;
+  return {
+    position: 'fixed',
+    bottom: '20px',
+    right: '20px',
+    backgroundColor: s.bg,
+    color: s.text,
+    border: '1.5px solid ' + s.border,
+    borderLeft: '5px solid ' + s.border,
+    padding: '12px 18px',
+    borderRadius: '10px',
+    fontSize: '13px',
+    fontWeight: '600',
+    maxWidth: '420px',
+    boxShadow: '0 8px 24px rgba(15,23,42,0.16)',
+    zIndex: 9999
+  };
+});
+
+/* Global Notification Bell (Bar Luar) */
+const notifications = ref([]);
+const showNotif = ref(false);
+const readNotifIds = ref([]);
+const pendingOpenClaimId = ref(null);
 
 const demoAccounts = [
   { label: 'Owner / Boss', email: 'faisal@2enapps.my' },
@@ -28,13 +61,95 @@ const demoAccounts = [
 
 const roleCode = computed(() => currentUser.value?.role_code || 'STAFF');
 const isBoss = computed(() => roleCode.value === 'OWNER_BOSS');
-const isHR = computed(() => roleCode.value === 'HR_ADMIN');
-const isManager = computed(() => roleCode.value === 'MANAGER');
+const isHR = computed(() => ['HR_ADMIN', 'HR_MANAGER', 'OWNER_BOSS'].includes(roleCode.value));
+const isManager = computed(() => ['MANAGER', 'LINE_MANAGER'].includes(roleCode.value));
 const canSeeDirectory = computed(() => isBoss.value || isHR.value || isManager.value);
 
-function notify(msg) {
+const unreadNotifications = computed(() =>
+  notifications.value.filter(n => !readNotifIds.value.includes(n.id))
+);
+
+function loadReadNotifs() {
+  const empId = currentUser.value?.employee?.id;
+  if (!empId) {
+    readNotifIds.value = [];
+    return;
+  }
+  try {
+    readNotifIds.value = JSON.parse(localStorage.getItem('claim_read_notifs_' + empId) || '[]');
+  } catch {
+    readNotifIds.value = [];
+  }
+}
+
+async function fetchGlobalNotifications() {
+  const empId = currentUser.value?.employee?.id;
+  if (!empId) return;
+  try {
+    const res = await api.get('/claims', {
+      params: { employee_id: empId, role_code: roleCode.value }
+    });
+    notifications.value = res.data.notifications || [];
+  } catch {
+    // Abaikan jika pelayan belum bersedia
+  }
+}
+
+function formatNotifAction(label) {
+  const map = {
+    SUBMITTED: 'Submitted a new claim',
+    RESUBMITTED: 'Resubmitted a claim',
+    APPROVED_MANAGER: 'Approved by Manager',
+    VERIFIED_HR: 'Verified by HR',
+    APPROVED_HR: 'Approved by HR',
+    PAID: 'Payment recorded',
+    REJECTED: 'Claim declined',
+    KIV: 'Claim placed on KIV'
+  };
+  return map[label] || label;
+}
+
+function formatShortDate(val) {
+  if (!val) return '';
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? String(val).slice(0, 10) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function openGlobalNotification(n) {
+  const empId = currentUser.value?.employee?.id;
+  if (empId && !readNotifIds.value.includes(n.id)) {
+    readNotifIds.value.push(n.id);
+    localStorage.setItem('claim_read_notifs_' + empId, JSON.stringify(readNotifIds.value));
+  }
+  showNotif.value = false;
+  pendingOpenClaimId.value = n.claim_id;
+  activeView.value = 'claim';
+}
+
+function clearAllGlobalNotifications() {
+  const empId = currentUser.value?.employee?.id;
+  if (!empId) return;
+  readNotifIds.value = Array.from(new Set([...readNotifIds.value, ...notifications.value.map(n => n.id)]));
+  localStorage.setItem('claim_read_notifs_' + empId, JSON.stringify(readNotifIds.value));
+}
+
+function notify(msg, explicitType = null) {
   toastMsg.value = msg;
-  setTimeout(() => { toastMsg.value = ''; }, 3200);
+  if (explicitType) {
+    toastType.value = explicitType;
+  } else {
+    const m = String(msg).toLowerCase();
+    if (/(cannot|error|failed|exceed|invalid|mismatch|unauthorized|gagal|blocked|must match|required|please enter|please select|please click|deleted)/.test(m)) {
+      toastType.value = 'error';
+    } else if (/(warning|duplicate|differs|kiv|skipped|not configured)/.test(m)) {
+      toastType.value = 'warning';
+    } else if (/(success|saved|submitted|approved|verified|recorded|scanned|selamat datang)/.test(m)) {
+      toastType.value = 'success';
+    } else {
+      toastType.value = 'info';
+    }
+  }
+  setTimeout(() => { toastMsg.value = ''; }, 3600);
 }
 
 function fillDemo(email) {
@@ -49,7 +164,9 @@ async function signIn() {
     const res = await api.post('/login', { email: loginEmail.value, password: loginPass.value });
     currentUser.value = res.data.user;
     activeView.value = 'dashboard';
+    loadReadNotifs();
     await loadSystemData();
+    await fetchGlobalNotifications();
     notify(`Selamat datang, ${currentUser.value.employee?.full_name || currentUser.value.email}!`);
   } catch (err) {
     loginError.value = err.response?.data?.message || 'Gagal log masuk.';
@@ -58,6 +175,8 @@ async function signIn() {
 
 function signOut() {
   currentUser.value = null;
+  notifications.value = [];
+  showNotif.value = false;
 }
 
 function toggleDark() {
@@ -161,8 +280,55 @@ onMounted(loadSystemData);
     <div style="flex:1;display:flex;flex-direction:column;min-width:0">
       <header style="height:70px;background:var(--white);border-bottom:1px solid var(--silver-200);display:flex;align-items:center;justify-content:space-between;padding:0 24px">
         <div style="font-weight:800;font-size:15px">2en Apps HR Workspace</div>
-        <div style="display:flex;align-items:center;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px;position:relative">
           <span v-if="health" class="pill green">● API &amp; DB ({{ health.database }} · {{ health.total_employees }} staf)</span>
+
+          <!-- LOCENG NOTIFIKASI DI BAR LUAR -->
+          <button
+            class="btn btn-sm"
+            style="position:relative;display:inline-flex;align-items:center;gap:6px"
+            title="Notifications"
+            @click="showNotif = !showNotif"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span
+              v-if="unreadNotifications.length"
+              style="background:#dc2626;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px"
+            >
+              {{ unreadNotifications.length }}
+            </span>
+          </button>
+
+          <!-- PANEL DROPDOWN NOTIFIKASI -->
+          <div v-if="showNotif" class="global-notif-dropdown">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <strong style="font-size:13.5px">Notifications ({{ unreadNotifications.length }})</strong>
+              <div style="display:flex;gap:6px;align-items:center">
+                <button v-if="unreadNotifications.length" class="btn btn-sm" @click="clearAllGlobalNotifications">Clear all</button>
+                <button class="btn btn-sm" @click="showNotif = false">✕</button>
+              </div>
+            </div>
+            <p v-if="!unreadNotifications.length" style="color:var(--silver-500);font-size:12px;margin:8px 0">
+              No new notifications.
+            </p>
+            <div
+              v-for="n in unreadNotifications"
+              :key="n.id"
+              class="global-notif-item"
+              @click="openGlobalNotification(n)"
+            >
+              <div>
+                <strong>{{ isHR ? n.ref_no : n.owner_name }}</strong> · {{ formatNotifAction(n.action_label) }}
+              </div>
+              <div style="font-size:11px;color:var(--silver-500);margin-top:2px">
+                {{ n.actor_name }} · {{ formatShortDate(n.created_at) }}
+              </div>
+            </div>
+          </div>
+
           <button class="btn btn-sm" @click="toggleDark">{{ darkMode ? '☀ Light' : '☾ Dark' }}</button>
           <button @click="activeView = 'profile'" style="background:#1E4BB8;color:#fff;border:none;padding:7px 14px;border-radius:20px;font-weight:800;font-size:12.5px">
             {{ currentUser.employee?.full_name }}
@@ -197,12 +363,19 @@ onMounted(loadSystemData);
         />
         <LeaveView v-else-if="activeView === 'leave'" />
         <AttendanceView v-else-if="activeView === 'attendance'" />
-        <ClaimView v-else-if="activeView === 'claim'" />
+        <ClaimView
+          v-else-if="activeView === 'claim'"
+          :current-user="currentUser"
+          :open-claim-id="pendingOpenClaimId"
+          @clear-open-claim="pendingOpenClaimId = null"
+          @refresh-notifs="fetchGlobalNotifications"
+          @notify="notify"
+        />
       </main>
     </div>
   </div>
 
-  <div v-if="toastMsg" style="position:fixed;bottom:20px;right:20px;background:#12265E;color:#fff;padding:12px 18px;border-radius:10px;font-size:13px;z-index:99">
+  <div v-if="toastMsg" :style="toastStyle">
     {{ toastMsg }}
   </div>
 </template>
@@ -225,5 +398,30 @@ onMounted(loadSystemData);
 .nav-btn:hover, .nav-btn.active {
   background: rgba(255, 255, 255, 0.18);
   color: #fff;
+}
+.global-notif-dropdown {
+  position: fixed;
+  top: 64px;
+  right: 24px;
+  width: 350px;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+  z-index: 1100;
+  padding: 14px;
+}
+.global-notif-item {
+  padding: 9px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 12.5px;
+}
+.global-notif-item:hover {
+  background: #f8fafc;
 }
 </style>
