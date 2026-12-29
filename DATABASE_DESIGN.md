@@ -15,7 +15,7 @@
 ## 1. System Overview & Master ERD (Mermaid.js)
 
 ### 1.1 Scope note (accuracy)
-The ERD below includes **all tables created by current migrations**. The Leave module currently models workflow using columns/JSON on leave_requests and balances/JSON on employees; therefore **leave_types, leave_request_days, and leave_approvals are not existing tables in this branch** (they are logical/domain concepts or future normalization candidates).
+The ERD below includes **all tables created by current migrations**. The Leave module currently models workflow using columns/JSON on leave_requests and balances/JSON on employees; `leave_types` and `branches.rest_days_json` are present as additive schema for leave type counting-mode/rest-day configuration, while **leave_request_days and leave_approvals are not existing tables in this branch**.
 
 ### 1.2 Master ERD (actual tables)
 
@@ -41,6 +41,7 @@ erDiagram
         string name
         string code
         string state_code
+        json rest_days_json
         boolean is_active
         datetime created_at
         datetime updated_at
@@ -137,7 +138,7 @@ erDiagram
         int current_step
         json steps_json
         json timeline_json
-        bigint approver_manager_id
+        bigint approver_manager_id FK
         datetime manager_approved_at
         string rejected_by_role
         datetime created_at
@@ -229,6 +230,17 @@ erDiagram
         text exception
         datetime failed_at
     }
+    LEAVE_TYPES {
+        bigint id PK
+        string code UK
+        string name
+        enum counting_mode
+        boolean requires_substitute
+        boolean is_active
+        int sort_order
+        datetime created_at
+        datetime updated_at
+    }
     COMPANIES ||--o{ BRANCHES : has
     COMPANIES ||--o{ DEPARTMENTS : has
     COMPANIES ||--o{ POSITIONS : has
@@ -254,7 +266,7 @@ erDiagram
 
 ### 1.3 ERD reading notes
 - **Solid FK constraints** exist where constrained(...) / foreign key definitions are declared in migrations.
-- leave_requests.approver_manager_id is an indexed nullable column (no FK constraint declared in migration).
+- `leave_requests.approver_manager_id` is a nullable FK to `employees.id` (`nullOnDelete()`), declared in `2026_12_29_000000_add_approver_manager_fk_to_leave_requests_table.php`.
 - sessions.user_id is nullable/indexed but has no FK constraint.
 - personal_access_tokens uses Laravel Sanctum polymorphic morphs('tokenable') (can point to user_accounts or other tokenable models).
 - leave_requests.owner_staff_id / department_code are denormalized snapshot/index fields (no FK constraints).
@@ -291,6 +303,7 @@ Source: `2026_11_25_010000_create_core_hr_tables.php`
 | name | VARCHAR | No |  | Branch name. |
 | code | VARCHAR | No | Unique with `company_id` (`company_id,code`) | Branch code. |
 | state_code | VARCHAR | Yes |  | Branch state code. |
+| rest_days_json | JSON | Yes | Added in `2026_12_28_112908` | Weekly rest days (0=Sun..6=Sat). When null: default `[0,6]` (Sat/Sun); `[]` = no rest days. |
 | is_active | BOOLEAN | No | Default: `true` | Active/inactive flag. |
 | created_at | TIMESTAMP | Yes |  | Created timestamp. |
 | updated_at | TIMESTAMP | Yes |  | Updated timestamp. |
@@ -545,7 +558,7 @@ Sources: `2026_11_25_020136_create_leave_requests_table.php`, `2026_12_10_000000
 | steps_json | JSON | No |  | Workflow step definitions/state snapshot. |
 | timeline_json | JSON | No |  | Audit/timeline events snapshot. |
 | submitted_at | TIMESTAMP | Yes |  | Submission timestamp. |
-| approver_manager_id | BIGINT (unsigned) | Yes | Index (no FK constraint declared) | Selected manager approver (employee/user reference by app logic; no FK in migration). |
+| approver_manager_id | BIGINT (unsigned) | Yes | Index, FK -> `employees.id`, `nullOnDelete` | Selected approving department manager (`employees.id`). |
 | manager_approved_at | TIMESTAMP | Yes |  | Manager approval timestamp (used for Case A reapply routing). |
 | rejected_by_role | VARCHAR(20) | Yes |  | Role that rejected (used for reapply routing). |
 | created_at | TIMESTAMP | Yes |  | Created timestamp. |
@@ -566,15 +579,15 @@ Source: `2026_11_25_030000_create_holidays_table.php`
 | created_by | BIGINT (unsigned) | Yes | FK -> `employees.id`, `nullOnDelete` | Employee who created the record. |
 | created_at | TIMESTAMP | No | `useCurrent()` | Creation timestamp (only `created_at` is defined). |
 
-#### 2.2.3 Logical/domain leave entities requested (not present as tables in this branch)
+#### 2.2.3 Leave module schema coverage & logical concepts
 
-| Requested Table | Status in current migrations | Actual implementation in this branch |
+| Table / Concept | Status in current migrations | Actual implementation in this branch |
 |---|---|---|
-| `leave_types` | **Not present** | Leave types are modeled in application code/config (`core.js` / UI rules) and as `leave_requests.type` codes; balances use JSON keys on `employees.balance_json`. |
+| `leave_types` | **Present (additive)** | Master table for leave type config (`code`, `counting_mode`, `requires_substitute`, etc.), seeded by `LeaveSeeder`. `leave_requests.type` stores the code (no FK yet). |
 | `leave_request_days` | **Not present** | Per-day breakdown is calculated at runtime by application logic (frontend/backend day-count rules); no normalized day-row table exists. |
 | `leave_approvals` | **Not present** | Approval workflow is stored in `leave_requests.steps_json`, `timeline_json`, `current_step`, `approver_manager_id`, `manager_approved_at`, `rejected_by_role`, `status`. |
 
-> **Design note:** The current implementation is intentionally lightweight for the Leave-module branch. If audit/reporting requirements grow, `leave_types`, `leave_request_days`, and `leave_approvals` are natural normalization targets.
+> **Design note:** If audit/reporting requirements grow, `leave_request_days` and `leave_approvals` are natural normalization targets (and `leave_requests.type` can be FK-linked to `leave_types.code`).
 
 
 
@@ -590,6 +603,8 @@ Source: `2026_11_25_030000_create_holidays_table.php`
 | sort_order | UNSIGNED SMALLINT | No | Default: `0` | UI/order hint. |
 | created_at | TIMESTAMP | Yes | - | Created timestamp. |
 | updated_at | TIMESTAMP | Yes | - | Updated timestamp. |
+**Day-counting rule:** Public holidays (`holidays`) are excluded for all leave types. For `working_day` types, branch rest days (`branches.rest_days_json`) are also excluded; for `calendar_day` types (`HL`), rest days are counted. `leave_requests.days` remains the stored day-count field.
+
 ### 2.3 Profile / Payroll Module (planned / pending integration)
 
 #### 2.3.1 `payslips` (from `feature/profile-module`) — **planned/pending integration in this branch**
@@ -641,10 +656,10 @@ No claim migration exists in this branch.
 
 - `leave_requests.employee_id -> employees.id` (required): identifies the leave applicant's HR record.
 - `leave_requests.handover_employee_id -> employees.id` (optional): identifies handover person.
-- `leave_requests.approver_manager_id` exists as an indexed business field (nullable) but **has no FK constraint** in migration; application logic resolves/validates it.
+- `leave_requests.approver_manager_id -> employees.id` (optional, `nullOnDelete`): designated approving department manager (`employees` HR record, not `user_accounts`).
 - `leave_requests.owner_staff_id / owner_name / department_code` are denormalized snapshots for query/display convenience.
 - `holidays.created_by -> employees.id` (optional): audit trail for holiday creation.
-- Leave entitlement/balance is currently embedded in `employees.balance_json` / `carry_json`; leave type master and per-day/approval rows are not normalized into separate tables in this branch.
+- Leave entitlement/balance is currently embedded in `employees.balance_json` / `carry_json`; leave type config is stored in `leave_types` (linked by `code` to `leave_requests.type`), while per-day/approval rows are not normalized into separate tables.
 
 ### 3.3 Planned module connections (future)
 
@@ -659,7 +674,7 @@ No claim migration exists in this branch.
   - Use `user_accounts.id` for authentication/audit/notification recipients/actors.
 - **Current mixed-pattern examples (valid but must stay intentional):**
   - `leave_requests.employee_id` -> `employees.id` (correct HR owner)
-  - `leave_requests.approver_manager_id` -> no FK (needs domain decision: employee vs user account, then add FK in future migration)
+  - `leave_requests.approver_manager_id` -> `employees.id` (correct HR manager approver; FK enforced via `nullOnDelete`)
   - `notifications.recipient_user_id` -> `user_accounts.id` (correct auth recipient)
   - `holidays.created_by` -> `employees.id` (HR actor reference; different pattern than `employees.created_by` which references `user_accounts`)
 - **Recommendation before next cross-module merge:** standardize audit actor references (`created_by/updated_by/approved_by`) and document whether they point to `employees` or `user_accounts` per module.
@@ -680,5 +695,8 @@ No claim migration exists in this branch.
 | 8 | `2026_11_25_040000_add_leave_balance_columns_to_employees_table.php` | Adds/backfills `employees.balance_json`, `carry_json` |
 | 9 | `2026_12_10_000000_add_reapply_fields_to_leave_requests_table.php` | Adds leave reapply routing fields to `leave_requests` |
 | 10 | `2026_12_14_000000_add_last_login_at_to_user_accounts_table.php` | Adds `last_login_at` to `user_accounts` |
+| 11 | `2026_12_28_112907_create_leave_types_table.php` | Creates `leave_types` (additive; counting mode/config) |
+| 12 | `2026_12_28_112908_add_rest_days_json_to_branches_table.php` | Adds nullable `rest_days_json` to `branches` (additive) |
+| 13 | `2026_12_29_000000_add_approver_manager_fk_to_leave_requests_table.php` | Adds FK `leave_requests.approver_manager_id -> employees.id` (`nullOnDelete`, guarded) |
 
-**No migrations found for:** `payslips`, `attendance*`, `claim*`, `leave_types`, `leave_request_days`, `leave_approvals` on this branch.
+**No migrations found for:** `payslips`, `attendance*`, `claim*`, `leave_request_days`, `leave_approvals` on this branch.
