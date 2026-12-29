@@ -164,7 +164,7 @@ class LeaveMailer
 
     private function inboxUrl(): string
     {
-        $base = rtrim((string) env('MAIL_FRONTEND_URL', env('APP_URL', 'http://localhost')), '/');
+        $base = rtrim((string) config('mail.frontend_url', config('app.url', 'http://localhost')), '/');
 
         return $base.'/#leave/inbox';
     }

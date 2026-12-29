@@ -63,7 +63,7 @@ export function requestDetail(id) {
   if (!r) { toast('Request not found.', 'bad'); return; }
   if (!canView(r)) { toast('You can only open requests you own or are assigned to review.', 'bad'); return; }
   try {
-    const c = computeDays(r.start, r.end, r.ss || 'FULL', r.es || 'FULL');
+    const c = computeDays(r.start, r.end, r.ss || 'FULL', r.es || 'FULL', r.type);
     const daily = renderLeaveBreakdown((c && c.lines) || []);
     const applicant = r.applicant || null;
     const typeInfo = TYPE_INFO[r.type] || {};

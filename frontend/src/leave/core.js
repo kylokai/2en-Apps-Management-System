@@ -18,15 +18,15 @@ export const DEFAULT_BALANCE = { AL: 10, MC: 14, EL: 3, RL: 0, UL: 0, PL: 3, ML:
 export const TODAY = new Date(2026, 10, 17);
 
 export const TYPE_INFO = {
-  AL: { name: 'Annual Leave', ms: 'Cuti Tahunan', color: '#94A3B8', daysText: '(10d)', substitute: true, statutory: true, notice: 3, negative: false, doc: false, carry: '8 days → 31 Mar', accrual: 'Monthly 1/12', paid: true },
-  MC: { name: 'Medical Leave', ms: 'Cuti Sakit', color: '#FF7F6E', daysText: '(14d)', substitute: false, statutory: true, notice: 0, negative: false, doc: true, carry: 'Not carried', accrual: 'Service band', paid: true },
-  EL: { name: 'Emergency Leave', ms: 'Cuti Kecemasan', color: '#E14B4B', daysText: '', substitute: false, statutory: false, notice: 0, negative: true, doc: false, carry: 'N/A', accrual: 'Company benefit', paid: true },
-  RL: { name: 'Replacement Leave', ms: 'Cuti Ganti', color: '#A855F7', daysText: '', substitute: true, statutory: false, notice: 1, negative: false, doc: false, carry: 'Expire 6 months', accrual: 'PH worked 1:1', paid: true },
-  UL: { name: 'Unpaid Leave', ms: 'Cuti Tanpa Gaji', color: '#EF4444', daysText: '', substitute: true, statutory: false, notice: 7, negative: true, doc: false, carry: 'N/A', accrual: 'Discretionary', paid: false },
-  PL: { name: 'Paternity Leave', ms: 'Cuti Bapa', color: '#4C8BF5', daysText: '(3d)', substitute: true, statutory: true, notice: 7, negative: false, doc: true, carry: 'N/A', accrual: 'Per birth', paid: true },
-  ML: { name: 'Maternity Leave', ms: 'Cuti Bersalin', color: '#9B6DC6', daysText: '(60d)', substitute: true, statutory: true, notice: 30, negative: false, doc: true, carry: 'N/A', accrual: 'Per birth', paid: true },
-  CL: { name: 'Compassionate Leave', ms: 'Cuti Ihsan', color: '#D68910', daysText: '(3d)', substitute: false, statutory: false, notice: 0, negative: false, doc: false, carry: 'N/A', accrual: 'Company benefit', paid: true },
-  HL: { name: 'Hospital Leave', ms: 'Cuti Hospital', color: '#5D6D7E', daysText: '(30d)', substitute: false, statutory: false, notice: 0, negative: false, doc: true, carry: 'N/A', accrual: 'Company benefit', paid: true }
+  AL: { name: 'Annual Leave', ms: 'Cuti Tahunan', color: '#94A3B8', daysText: '(10d)', substitute: true, statutory: true, notice: 3, negative: false, doc: false, carry: '8 days to 31 Mar', accrual: 'Monthly 1/12', paid: true, countingMode: 'working_day' },
+  MC: { name: 'Medical Leave', ms: 'Cuti Sakit', color: '#FF7F6E', daysText: '(14d)', substitute: false, statutory: true, notice: 0, negative: false, doc: true, carry: 'Not carried', accrual: 'Service band', paid: true, countingMode: 'working_day' },
+  EL: { name: 'Emergency Leave', ms: 'Cuti Kecemasan', color: '#E14B4B', daysText: '', substitute: false, statutory: false, notice: 0, negative: true, doc: false, carry: 'N/A', accrual: 'Company benefit', paid: true, countingMode: 'working_day' },
+  RL: { name: 'Replacement Leave', ms: 'Cuti Ganti', color: '#A855F7', daysText: '', substitute: true, statutory: false, notice: 1, negative: false, doc: false, carry: 'Expire 6 months', accrual: 'PH worked 1:1', paid: true, countingMode: 'working_day' },
+  UL: { name: 'Unpaid Leave', ms: 'Cuti Tanpa Gaji', color: '#EF4444', daysText: '', substitute: true, statutory: false, notice: 7, negative: true, doc: false, carry: 'N/A', accrual: 'Discretionary', paid: false, countingMode: 'working_day' },
+  PL: { name: 'Paternity Leave', ms: 'Cuti Bapa', color: '#4C8BF5', daysText: '(3d)', substitute: true, statutory: true, notice: 7, negative: false, doc: true, carry: 'N/A', accrual: 'Per birth', paid: true, countingMode: 'working_day' },
+  ML: { name: 'Maternity Leave', ms: 'Cuti Bersalin', color: '#9B6DC6', daysText: '(60d)', substitute: true, statutory: true, notice: 30, negative: false, doc: true, carry: 'N/A', accrual: 'Per birth', paid: true, countingMode: 'working_day' },
+  CL: { name: 'Compassionate Leave', ms: 'Cuti Ihsan', color: '#D68910', daysText: '(3d)', substitute: false, statutory: false, notice: 0, negative: false, doc: false, carry: 'N/A', accrual: 'Company benefit', paid: true, countingMode: 'working_day' },
+  HL: { name: 'Hospital Leave', ms: 'Cuti Hospital', color: '#5D6D7E', daysText: '(30d)', substitute: false, statutory: false, notice: 0, negative: false, doc: true, carry: 'N/A', accrual: 'Company benefit', paid: true, countingMode: 'calendar_day' }
 };
 TYPE_INFO.UL.displayCode = 'UPL';
 TYPE_INFO.UPL = Object.assign({}, TYPE_INFO.UL, { displayCode: 'UPL', alias: true });
@@ -59,6 +59,9 @@ export const state = {
   people: [],
   departments: DEPARTMENTS.slice(),
   positions: [],
+  stations: [],
+  leaveTypes: [],
+  restDays: [0, 6],
   peopleByName: {},
   peopleByStaff: {},
   balances: {},
@@ -269,11 +272,30 @@ export function fmt(s, opt) {
   const d = typeof s === 'string' ? parseISO(s) : s;
   return d.toLocaleDateString('en-GB', opt || { day: '2-digit', month: 'short' });
 }
-export const isWeekend = d => d.getDay() === 0 || d.getDay() === 6;
+export function normalizeRestDays(value) {
+  if (value === null || value === undefined) return [0, 6];
+  const src = Array.isArray(value) ? value : [0, 6];
+  const out = [];
+  src.forEach((d) => { const n = Number(d); if (Number.isInteger(n) && n >= 0 && n <= 6 && !out.includes(n)) out.push(n); });
+  out.sort((a, b) => a - b);
+  return out;
+}
+export function restDaysForUser(user) {
+  const u = user || state.user || {};
+  if (Array.isArray(u.rest_days)) return normalizeRestDays(u.rest_days);
+  const station = (state.stations || []).find((item) => item.name === u.station || item.code === u.station_code);
+  if (station && Array.isArray(station.rest_days)) return normalizeRestDays(station.rest_days);
+  return normalizeRestDays(state.restDays);
+}
+export function isRestDay(d, restDays) { return normalizeRestDays(restDays || restDaysForUser()).includes(d.getDay()); }
+export const isWeekend = d => isRestDay(d);
 export const isPH = key => state.holidays.some(h => h.date === key);
-export function phName(key) {
-  const h = state.holidays.find(x => x.date === key);
-  return h ? h.name : '';
+export function phName(key) { const h = state.holidays.find(x => x.date === key); return h ? h.name : ''; }
+export function countingModeFor(type) {
+  const code = String(type || '').toUpperCase();
+  const fromState = (state.leaveTypes || []).find((t) => String(t.code).toUpperCase() === code);
+  const mode = fromState?.counting_mode || TYPE_INFO[code]?.countingMode || 'working_day';
+  return mode === 'calendar_day' ? 'calendar_day' : 'working_day';
 }
 export function statusTag(s) {
   return '<span class="tag ' + String(s).toLowerCase() + '">' + esc(s.charAt(0) + s.slice(1).toLowerCase()) + '</span>';
@@ -376,38 +398,45 @@ export function applicantHTML(p) {
 }
 
 /* ------------------------------------------------------- day-count engine */
-export function computeDays(start, end, ss, es) {
-  if (!start || !end) return { days: 0, lines: [], ph: 0, we: 0, error: false };
-  const s = parseISO(start), e = parseISO(end);
-  if (e < s) return { days: 0, lines: [], ph: 0, we: 0, error: 'End date must be on or after the start date.' };
-  let total = 0, ph = 0, we = 0;
+export function computeDays(start, end, ss, es, typeOrOpts) {
+  if (!start || !end) return { days: 0, lines: [], ph: 0, rest: 0, we: 0, error: false, countingMode: 'working_day' };
+  const sDate = parseISO(start), eDate = parseISO(end);
+  if (eDate < sDate) return { days: 0, lines: [], ph: 0, rest: 0, we: 0, error: 'End date must be on or after the start date.', countingMode: 'working_day' };
+  const opt = (typeOrOpts && typeof typeOrOpts === 'object') ? typeOrOpts : { type: typeOrOpts };
+  const countingMode = opt.countingMode || countingModeFor(opt.type || state.draft?.type || 'AL');
+  const restDays = normalizeRestDays(opt.restDays || restDaysForUser(opt.user || state.user));
+  let total = 0, ph = 0, rest = 0;
   const lines = [];
-  const d = new Date(s);
-  while (d <= e) {
-    const key = iso(d), weekend = isWeekend(d), holiday = isPH(key);
+  const d = new Date(sDate);
+  while (d <= eDate) {
+    const key = iso(d);
+    const holiday = isPH(key);
+    const restDay = countingMode === 'working_day' && isRestDay(d, restDays);
     let weight = 0, kind = 'working', label = '';
-    if (holiday) { kind = 'ph'; ph++; label = 'PH — ' + phName(key); }
+    if (holiday) { kind = 'ph'; ph++; label = 'PH - ' + phName(key); }
+    else if (restDay) { kind = 'rest'; rest++; label = 'Rest day - not counted'; }
     else if (key === start && key === end) {
       const sameSession = ss === es && ss !== 'FULL';
       weight = sameSession ? 0.5 : 1;
       label = (ss === 'FULL' && es === 'FULL') ? 'Full day' : (ss !== es ? 'AM + PM' : (ss === 'AM' ? 'Morning (0.5)' : 'Afternoon (0.5)'));
-      if (weekend) { kind = 'we'; we++; label = 'Weekend — ' + label; }
-    } else if (key === start) { weight = ss === 'FULL' ? 1 : 0.5; label = ss === 'FULL' ? 'Full day' : (ss === 'AM' ? 'Morning only (0.5)' : 'Afternoon only (0.5)'); if (weekend) { kind = 'we'; we++; label = 'Weekend — ' + label; } }
-    else if (key === end) { weight = es === 'FULL' ? 1 : 0.5; label = es === 'FULL' ? 'Full day' : (es === 'AM' ? 'Morning only (0.5)' : 'Afternoon only (0.5)'); if (weekend) { kind = 'we'; we++; label = 'Weekend — ' + label; } }
-    else { weight = 1; label = 'Full day'; if (weekend) { kind = 'we'; we++; label = 'Weekend — ' + label; } }
+    } else if (key === start) { weight = ss === 'FULL' ? 1 : 0.5; label = ss === 'FULL' ? 'Full day' : (ss === 'AM' ? 'Morning only (0.5)' : 'Afternoon only (0.5)'); }
+    else if (key === end) { weight = es === 'FULL' ? 1 : 0.5; label = es === 'FULL' ? 'Full day' : (es === 'AM' ? 'Morning only (0.5)' : 'Afternoon only (0.5)'); }
+    else { weight = 1; label = 'Full day'; }
     total += weight;
     lines.push({ date: key, label: label, weight: weight, kind: kind });
     d.setDate(d.getDate() + 1);
   }
-  return { days: total, lines: lines, ph: ph, we: we, error: false };
+  return { days: total, lines: lines, ph: ph, rest: rest, we: rest, error: false, countingMode: countingMode };
 }
-export function workingDaysUntil(start) {
+export function workingDaysUntil(start, typeOrOpts) {
   if (!start) return 0;
+  const opt = (typeOrOpts && typeof typeOrOpts === 'object') ? typeOrOpts : { type: typeOrOpts };
+  const restDays = normalizeRestDays(opt.restDays || restDaysForUser(opt.user || state.user));
   let n = 0;
   const d = new Date(TODAY);
   while (iso(d) < start && n < 400) {
     d.setDate(d.getDate() + 1);
-    if (!isWeekend(d) && !isPH(iso(d))) n++;
+    if (!isRestDay(d, restDays) && !isPH(iso(d))) n++;
   }
   return n;
 }
@@ -466,6 +495,18 @@ export function hydrate(data) {
     state.role = data.user.role || state.role;
     state.carry = parseCarry(data.user.carry_json);
   }
+  state.stations = Array.isArray(data.stations) ? data.stations : state.stations;
+  state.leaveTypes = Array.isArray(data.leave_types) ? data.leave_types : state.leaveTypes;
+  const station = (state.stations || []).find((item) => item.name === (state.user||{}).station || item.code === (state.user||{}).station_code);
+  state.restDays = normalizeRestDays((station && station.rest_days) || (state.user||{}).rest_days || state.restDays || [0, 6]);
+  if (state.user) state.user.rest_days = state.restDays;
+  (state.leaveTypes || []).forEach((t) => {
+    const code = String(t.code || '').toUpperCase();
+    if (!code || !TYPE_INFO[code]) return;
+    TYPE_INFO[code].countingMode = t.counting_mode || TYPE_INFO[code].countingMode || 'working_day';
+    if (t.name) TYPE_INFO[code].name = t.name;
+    if (typeof t.requires_substitute === 'boolean') TYPE_INFO[code].substitute = t.requires_substitute;
+  });
   if (Array.isArray(data.people)) {
     state.people = data.people;
     state.peopleByName = {};

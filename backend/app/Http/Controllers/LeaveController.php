@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
+use App\Models\LeaveType;
 use App\Models\Position;
 use App\Services\LeaveMailer;
 use Carbon\Carbon;
@@ -58,8 +59,10 @@ class LeaveController extends Controller
             'code' => $branch->code,
             'name' => $branch->name,
             'state_code' => $branch->state_code,
+            'rest_days' => $this->normalizeRestDays($branch->rest_days_json ?? null),
             'sort_order' => (int) $branch->id,
         ])->all();
+        $data['leave_types'] = $this->leaveTypeDefinitions();
 
         return $data;
     }
@@ -126,7 +129,7 @@ class LeaveController extends Controller
             throw ValidationException::withMessages(['start_session' => 'Invalid start or end session.']);
         }
 
-        $days = $this->computeWorkingDays($start, $end, $startSession, $endSession, $employee);
+        $days = $this->computeWorkingDays($start, $end, $startSession, $endSession, $employee, $type);
         $saveDraft = (bool) $request->boolean('save_draft');
         $reason = trim((string) ($request->input('reason') ?? ''));
         if (! $saveDraft && $reason === '') {
@@ -515,11 +518,11 @@ class LeaveController extends Controller
         }
 
         $state = trim((string) ($request->input('state') ?: 'All'));
-        $repl = trim((string) ($request->input('repl') ?: '—'));
-        if ($repl === '') {
-            $repl = '—';
+        $repl = trim((string) ($request->input('repl') ?: '-'));
+        if ($repl === '' || $repl === '—' || $repl === 'â€”' || $repl === '-') {
+            $repl = '-';
         }
-        if ($repl !== '—') {
+        if ($repl !== '-') {
             $repl = $this->validLeaveDate($repl);
         }
 
@@ -1261,12 +1264,98 @@ class LeaveController extends Controller
 
     private function leaveTypeName(string $code): string
     {
-        return self::LEAVE_TYPES[$code] ?? $code;
+        $type = $this->leaveTypeDefinitions()[$code] ?? null;
+        return $type['name'] ?? (self::LEAVE_TYPES[$code] ?? $code);
     }
 
     private function leaveTypeNeedsSubstitute(string $code): bool
     {
+        $type = $this->leaveTypeDefinitions()[$code] ?? null;
+        if (is_array($type) && array_key_exists('requires_substitute', $type)) {
+            return (bool) $type['requires_substitute'];
+        }
+
         return in_array($code, self::SUBSTITUTE_TYPES, true);
+    }
+
+    private function leaveTypeDefinitions(): array
+    {
+        static $definitions;
+
+        if (is_array($definitions)) {
+            return $definitions;
+        }
+
+        $definitions = [];
+        if (DB::getSchemaBuilder()->hasTable('leave_types')) {
+            foreach (LeaveType::query()->orderBy('sort_order')->orderBy('code')->get() as $type) {
+                $definitions[$type->code] = [
+                    'code' => (string) $type->code,
+                    'name' => (string) $type->name,
+                    'counting_mode' => (string) $type->counting_mode,
+                    'requires_substitute' => (bool) $type->requires_substitute,
+                    'is_active' => (bool) $type->is_active,
+                ];
+            }
+        }
+
+        foreach (self::LEAVE_TYPES as $code => $name) {
+            if (! isset($definitions[$code])) {
+                $definitions[$code] = [
+                    'code' => $code,
+                    'name' => $name,
+                    'counting_mode' => 'working_day',
+                    'requires_substitute' => in_array($code, self::SUBSTITUTE_TYPES, true),
+                    'is_active' => true,
+                ];
+            }
+        }
+
+        return $definitions;
+    }
+
+    private function countingModeFor(string $type): string
+    {
+        $definition = $this->leaveTypeDefinitions()[$type] ?? null;
+        $mode = is_array($definition) ? (string) ($definition['counting_mode'] ?? 'working_day') : 'working_day';
+
+        return $mode === 'calendar_day' ? 'calendar_day' : 'working_day';
+    }
+
+    private function restDaysFor(?Employee $employee): array
+    {
+        $branch = $employee?->branch;
+        if (! $branch && $employee && $employee->branch_id) {
+            $branch = Branch::find($employee->branch_id);
+        }
+
+        return $this->normalizeRestDays($branch?->rest_days_json ?? null);
+    }
+
+    private function normalizeRestDays($value): array
+    {
+        if ($value === null) {
+            return [0, 6];
+        }
+        $days = is_array($value) ? $value : [0, 6];
+        $normalized = [];
+        foreach ($days as $day) {
+            if (is_numeric($day)) {
+                $n = (int) $day;
+                if ($n >= 0 && $n <= 6) {
+                    $normalized[] = $n;
+                }
+            }
+        }
+        $normalized = array_values(array_unique($normalized));
+        sort($normalized);
+
+        return $normalized;
+    }
+
+    private function isRestDay(Carbon $date, array $restDays): bool
+    {
+        return in_array($date->dayOfWeek, $restDays, true);
     }
 
     private function formatDays(float $days): string
@@ -1286,26 +1375,33 @@ class LeaveController extends Controller
         return $date;
     }
 
-    private function computeWorkingDays(string $start, string $end, string $startSession, string $endSession, Employee $employee): float
+    private function computeWorkingDays(string $start, string $end, string $startSession, string $endSession, Employee $employee, string $leaveType = 'AL'): float
     {
         $holidayDates = Holiday::whereBetween('holiday_date', [$start, $end])
             ->get()
             ->map(fn (Holiday $holiday) => $holiday->holiday_date?->format('Y-m-d'))
             ->all();
+        $countingMode = $this->countingModeFor($leaveType);
+        $restDays = $this->restDaysFor($employee);
 
         $cursor = Carbon::parse($start);
         $last = Carbon::parse($end);
         $countableDates = [];
         while ($cursor->lessThanOrEqualTo($last)) {
             $date = $cursor->format('Y-m-d');
-            if (! in_array($date, $holidayDates, true)) {
+            $isHoliday = in_array($date, $holidayDates, true);
+            $isRestDay = $countingMode === 'working_day' && $this->isRestDay($cursor, $restDays);
+            if (! $isHoliday && ! $isRestDay) {
                 $countableDates[] = $date;
             }
             $cursor->addDay();
         }
 
         if ($countableDates === []) {
-            throw ValidationException::withMessages(['days' => 'The selected range contains no countable leave days (public holidays are excluded).']);
+            $message = $countingMode === 'calendar_day'
+                ? 'The selected range contains no countable leave days (public holidays are excluded).'
+                : 'The selected range contains no countable leave days (rest days and public holidays are excluded).';
+            throw ValidationException::withMessages(['days' => $message]);
         }
 
         if (count($countableDates) === 1) {

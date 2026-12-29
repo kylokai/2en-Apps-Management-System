@@ -15,10 +15,12 @@ class Branch extends Model
         'code',
         'address',
         'state_code',
+        'rest_days_json',
         'is_active',
     ];
 
     protected $casts = [
+        'rest_days_json' => 'array',
         'is_active' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',

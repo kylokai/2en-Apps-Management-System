@@ -26,11 +26,11 @@ class DatabaseSeeder extends Seeder
 
         DB::table('branches')->updateOrInsert(
             ['id' => 1],
-            ['company_id' => 1, 'name' => 'Cyberjaya', 'code' => 'CYB', 'state_code' => 'SELANGOR', 'is_active' => true]
+            ['company_id' => 1, 'name' => 'Cyberjaya', 'code' => 'CYB', 'state_code' => 'SELANGOR', 'rest_days_json' => json_encode([0, 6]), 'is_active' => true]
         );
         DB::table('branches')->updateOrInsert(
             ['id' => 2],
-            ['company_id' => 1, 'name' => 'Ampang', 'code' => 'AMP', 'state_code' => 'SELANGOR', 'is_active' => true]
+            ['company_id' => 1, 'name' => 'Ampang', 'code' => 'AMP', 'state_code' => 'SELANGOR', 'rest_days_json' => json_encode([0, 6]), 'is_active' => true]
         );
 
         DB::table('departments')->updateOrInsert(

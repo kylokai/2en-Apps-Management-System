@@ -116,4 +116,7 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    // Frontend base URL for links in leave notification emails.
+    'frontend_url' => env('MAIL_FRONTEND_URL', env('APP_URL', 'http://localhost')),
+
 ];

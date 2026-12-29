@@ -576,6 +576,20 @@ Source: `2026_11_25_030000_create_holidays_table.php`
 
 > **Design note:** The current implementation is intentionally lightweight for the Leave-module branch. If audit/reporting requirements grow, `leave_types`, `leave_request_days`, and `leave_approvals` are natural normalization targets.
 
+
+
+#### 2.2.4 `leave_types`
+| Column Name | Data Type | Nullable | Key / Constraint | Description |
+|---|---|---|---|---|
+| id | BIGINT (unsigned) | No | PK | Primary key. |
+| code | VARCHAR(10) | No | Unique | Leave type code (e.g. AL/MC/HL). |
+| name | VARCHAR(100) | No | - | Display name. |
+| counting_mode | ENUM(`working_day`, `calendar_day`) | No | Default: `working_day` | Day-count mode. `working_day` excludes PH + branch rest days; `calendar_day` excludes PH only. |
+| requires_substitute | BOOLEAN | No | Default: `false` | Whether substitute/coverage is required by type rule. |
+| is_active | BOOLEAN | No | Default: `true` | Active flag. |
+| sort_order | UNSIGNED SMALLINT | No | Default: `0` | UI/order hint. |
+| created_at | TIMESTAMP | Yes | - | Created timestamp. |
+| updated_at | TIMESTAMP | Yes | - | Updated timestamp. |
 ### 2.3 Profile / Payroll Module (planned / pending integration)
 
 #### 2.3.1 `payslips` (from `feature/profile-module`) — **planned/pending integration in this branch**

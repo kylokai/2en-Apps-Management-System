@@ -92,6 +92,24 @@ class LeaveSeeder extends Seeder
             );
         }
 
+        $leaveTypes = [
+            ['code' => 'AL', 'name' => 'Annual Leave', 'counting_mode' => 'working_day', 'requires_substitute' => true, 'sort_order' => 1],
+            ['code' => 'MC', 'name' => 'Medical Leave', 'counting_mode' => 'working_day', 'requires_substitute' => false, 'sort_order' => 2],
+            ['code' => 'EL', 'name' => 'Emergency Leave', 'counting_mode' => 'working_day', 'requires_substitute' => false, 'sort_order' => 3],
+            ['code' => 'RL', 'name' => 'Replacement Leave', 'counting_mode' => 'working_day', 'requires_substitute' => true, 'sort_order' => 4],
+            ['code' => 'UL', 'name' => 'Unpaid Leave', 'counting_mode' => 'working_day', 'requires_substitute' => true, 'sort_order' => 5],
+            ['code' => 'PL', 'name' => 'Paternity Leave', 'counting_mode' => 'working_day', 'requires_substitute' => true, 'sort_order' => 6],
+            ['code' => 'ML', 'name' => 'Maternity Leave', 'counting_mode' => 'working_day', 'requires_substitute' => true, 'sort_order' => 7],
+            ['code' => 'CL', 'name' => 'Compassionate Leave', 'counting_mode' => 'working_day', 'requires_substitute' => false, 'sort_order' => 8],
+            ['code' => 'HL', 'name' => 'Hospital Leave', 'counting_mode' => 'calendar_day', 'requires_substitute' => false, 'sort_order' => 9],
+        ];
+        foreach ($leaveTypes as $leaveType) {
+            DB::table('leave_types')->updateOrInsert(
+                ['code' => $leaveType['code']],
+                $leaveType + ['is_active' => true, 'updated_at' => now(), 'created_at' => now()]
+            );
+        }
+
         $requests = [
             [
                 'id' => 'REQ-2026-0143',

@@ -2,8 +2,12 @@ import axios from 'axios';
 
 const TOKEN_KEY = 'hr_token';
 
+// API base URL strategy:
+// - Dev: default '/api' + Vite proxy (frontend/vite.config.js) forwards to backend.
+// - Prod: set VITE_API_BASE_URL in frontend/.env (or build env) to the deployed API origin/path,
+//   e.g. https://api.example.com/api
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   headers: {
     'Accept': 'application/json',
     'Content-Type': 'application/json',

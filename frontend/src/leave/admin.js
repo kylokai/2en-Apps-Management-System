@@ -180,12 +180,12 @@ export async function saveHoliday() {
       name, date,
       source: $('nhSource').value,
       state: $('nhState').value,
-      repl: $('nhRepl').value || '—'
+      repl: ($('nhRepl').value || '-').trim() || '-'
     });
     hydrate(data);
     closeModal();
     renderAll();
-    toast('Holiday saved — date disabled and other staff notified', 'ok');
+    toast('Holiday saved - date disabled and other staff notified', 'ok');
   } catch (err) {
     toast('Could not add holiday: ' + (err.message || 'Unknown error'), 'bad');
   }

@@ -83,7 +83,7 @@ export function renderHandover() {
 
 export function updateApply() {
   const d = state.draft, info = TYPE_INFO[d.type];
-  const c = computeDays(d.start, d.end, d.startSession, d.endSession);
+  const c = computeDays(d.start, d.end, d.startSession, d.endSession, d.type);
   const bal = (state.balances[state.me] || {})[d.type] || 0;
   const carry = d.type === 'AL' ? carryInfo(d.start) : null;
   const usableCarry = carry ? carry.usable : 0;
@@ -112,7 +112,7 @@ export function updateApply() {
   if (d.type === 'AL' && isProbation()) warn += '<div class="notice err" style="margin-top:8px">' + ico('alert') + '<div>Annual Leave is unavailable during probation — it accrues from month 7 of service.</div></div>';
   $('sumWarnings').innerHTML = warn;
 
-  const need = info.notice ? workingDaysUntil(d.start) : 0;
+  const need = info.notice ? workingDaysUntil(d.start, { restDays: state.user.rest_days }) : 0;
   const docNeeded = info.doc && c.days > 3;
   const ov = overlaps(d.start, d.end, d.editId, state.me);
   const noticeOk = !info.notice || need >= info.notice || d.waived;
@@ -198,13 +198,13 @@ export function renderApply() {
 
 export function validateApply() {
   const d = state.draft, info = TYPE_INFO[d.type], errs = [];
-  const c = computeDays(d.start, d.end, d.startSession, d.endSession);
+  const c = computeDays(d.start, d.end, d.startSession, d.endSession, d.type);
   if (c.error) errs.push(c.error);
   if (!d.start || !d.end) errs.push('Start date and end date are required.');
   if (c.days <= 0) errs.push('The selected range contains no working days.');
   if (!d.reason.trim()) errs.push('Please enter a reason.');
   if (d.start && d.end && overlaps(d.start, d.end, d.editId, state.me).length) errs.push('Dates overlap with an existing pending/approved request.');
-  if (info.notice && !d.waived && d.start && workingDaysUntil(d.start) < info.notice) errs.push('Notice period of ' + info.notice + ' working days is not met. Ask HR for a waiver.');
+  if (info.notice && !d.waived && d.start && workingDaysUntil(d.start, { restDays: state.user.rest_days }) < info.notice) errs.push('Notice period of ' + info.notice + ' working days is not met. Ask HR for a waiver.');
   if (info.doc && c.days > 3 && !d.file) errs.push('Supporting document is required for ' + fmtDays(c.days) + ' days of ' + (TYPE_INFO[d.type]?.name || d.type) + (d.type === 'ML' ? ' (medical certificate / expected delivery date (EDD) letter).' : (d.type === 'MC' || d.type === 'HL' ? ' (medical certificate).' : '.')));
   if (info.substitute && !d.handover) errs.push('Find a substitute (handover colleague) for ' + (TYPE_INFO[d.type]?.name || d.type) + ' before approval.');
   if (requireApprover() && !d.approverManager) errs.push('Please select an Approving Manager.');
@@ -253,7 +253,7 @@ export async function submitLeave(saveDraft) {
     }
   }
 
-  const c = computeDays(d.start, d.end, d.startSession, d.endSession);
+  const c = computeDays(d.start, d.end, d.startSession, d.endSession, d.type);
   submitting = true;
   try {
     const data = await submitLeaveRequest({
