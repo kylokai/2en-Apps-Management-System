@@ -1526,7 +1526,7 @@ class LeaveController extends Controller
             } elseif ($serviceYears >= 2) {
                 $entitlement = 12.0;
             } else {
-                $entitlement = 8.0;
+                $entitlement = 12.0;
             }
 
             $yearStart = $asOf->copy()->startOfYear();
