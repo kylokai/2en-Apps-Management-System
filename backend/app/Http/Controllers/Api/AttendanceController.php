@@ -64,7 +64,7 @@ class AttendanceController extends Controller
         } catch (\Throwable $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => $e->getMessage(),
+                'message' => config('app.debug') ? $e->getMessage() : 'Failed to load attendance data.',
             ], 500);
         }
     }
@@ -95,6 +95,9 @@ class AttendanceController extends Controller
                 $tempOut = tempnam(sys_get_temp_dir(), 'conv_') . '.xlsx';
                 copy($filePath, $tempIn);
 
+                $escapedIn = escapeshellarg($tempIn);
+                $escapedOut = escapeshellarg($tempOut);
+
                 $psCmd = sprintf(
                     'powershell -NoProfile -NonInteractive -Command "$xl = New-Object -ComObject Excel.Application; $xl.Visible = $false; $xl.DisplayAlerts = $false; $wb = $xl.Workbooks.Open(\'%s\'); $wb.SaveAs(\'%s\', 51); $wb.Close($false); $xl.Quit()"',
                     str_replace("'", "''", $tempIn),
@@ -104,9 +107,9 @@ class AttendanceController extends Controller
 
                 if (!file_exists($tempOut) || filesize($tempOut) === 0) {
                     $pyCmd = sprintf(
-                        'python -c "import pandas as pd; xl=pd.ExcelFile(r\'%s\'); w=pd.ExcelWriter(r\'%s\', engine=\'openpyxl\'); [xl.parse(s, header=None).to_excel(w, sheet_name=s, index=False, header=False) for s in xl.sheet_names]; w.close()"',
-                        $tempIn,
-                        $tempOut
+                        'python -c "import pandas as pd, sys; xl=pd.ExcelFile(sys.argv[1]); w=pd.ExcelWriter(sys.argv[2], engine=\'openpyxl\'); [xl.parse(s, header=None).to_excel(w, sheet_name=s, index=False, header=False) for s in xl.sheet_names]; w.close()" %s %s',
+                        $escapedIn,
+                        $escapedOut
                     );
                     @exec($pyCmd);
                 }
@@ -121,7 +124,7 @@ class AttendanceController extends Controller
             }
 
             throw new \RuntimeException(
-                'Format fail .xls ini tidak dapat dibuka secara automatik. Sila Save As sebagai .xlsx di Excel dan muat naik semula.'
+                'Unable to open this .xls file automatically. Please Save As .xlsx in Excel and re-upload.'
             );
         }
     }
@@ -129,9 +132,9 @@ class AttendanceController extends Controller
     private function formatDurationLabel(int $mins): string
     {
         if ($mins <= 0) {
-            return '0j 00m';
+            return '0h 00m';
         }
-        return sprintf('%dj %02dm', intdiv($mins, 60), $mins % 60);
+        return sprintf('%dh %02dm', intdiv($mins, 60), $mins % 60);
     }
 
     private function getScheduledMinutesForShift(string $shiftType): int
@@ -399,10 +402,6 @@ class AttendanceController extends Controller
         return null;
     }
 
-    /**
-     * Semak padanan nama tepat atau perkataan penuh (tanpa str_contains).
-     * Mengelakkan kes salah padan seperti AIN -> ZAINI atau AMIN -> AMINAH.
-     */
     private function isAccurateNameMatch(string $rawName, string $fullName): bool
     {
         $rawClean = strtoupper(preg_replace('/\s+/', ' ', trim($rawName)));
@@ -412,35 +411,27 @@ class AttendanceController extends Controller
             return false;
         }
 
-        // 1. Padanan tepat 100%
         if ($rawClean === $fullClean) {
             return true;
         }
 
-        // Abaikan nama terlalu pendek (< 3 huruf seperti "A", "B", "H", "I") untuk padanan perkataan
         if (strlen($rawClean) < 3) {
             return false;
         }
 
-        // 2. Padanan perkataan penuh menggunakan word boundary (\b)
         $patternRawInFull = '/\b' . preg_quote($rawClean, '/') . '\b/';
         $patternFullInRaw = '/\b' . preg_quote($fullClean, '/') . '\b/';
 
         return (bool) (preg_match($patternRawInFull, $fullClean) || preg_match($patternFullInRaw, $rawClean));
     }
 
-    /**
-     * Ekstrak rekod pekerja secara seragam daripada kedua-dua format fail:
-     * 1) Format HQ (AttendanceRecord: jadual melintang Employee ID | Card No. | Name | Department | YYYY/MM/DD...)
-     * 2) Format JPS/Standard (blok menegak ID: ... Name: ... dan baris masa di bawahnya)
-     */
     private function extractStaffRecordsFromSheet(array $rawRows, string $sheetName): array
     {
         $records = [];
         $periodLabel = '';
         $totalRows = count($rawRows);
 
-        // KES A: Format Jadual Melintang HQ
+        // CASE A: Horizontal HQ Table Format
         $headerRowIdx = -1;
         $idCol = 0;
         $nameCol = 2;
@@ -526,7 +517,7 @@ class AttendanceController extends Controller
             ];
         }
 
-        // KES B: Format Biometrik Menegak JPS/Standard
+        // CASE B: Vertical Biometric Format (JPS/Standard)
         for ($r = 0; $r < $totalRows; $r++) {
             $row = $rawRows[$r];
             if (isset($row[0]) && stripos((string) $row[0], 'Date') !== false && !empty($row[1]) && $periodLabel === '') {
@@ -599,7 +590,7 @@ class AttendanceController extends Controller
         try {
             $uploadedFiles = $request->file('files') ?: ($request->hasFile('file') ? [$request->file('file')] : []);
             if (empty($uploadedFiles)) {
-                return response()->json(['status' => 'error', 'message' => 'Tiada fail dipilih.'], 422);
+                return response()->json(['status' => 'error', 'message' => 'No files selected.'], 422);
             }
 
             $detectedEntries = [];
@@ -632,7 +623,6 @@ class AttendanceController extends Controller
 
                         $rawKey = $this->normalizeStaffKey($staffName, $deviceId);
 
-                        // Kira hari aktif (hari yang ada sekurang-kurangnya 1 masa sah)
                         $activeDayNums = [];
                         foreach ($rec['day_times'] ?? [] as $dNum => $timesList) {
                             foreach ($timesList as $tVal) {
@@ -643,7 +633,6 @@ class AttendanceController extends Controller
                             }
                         }
 
-                        // Kesan jika baris itu kemungkinan "noise" (tiada huruf langsung)
                         $isNoise = ($staffName === '' || !preg_match('/[a-zA-Z]/', $staffName));
 
                         if (!isset($detectedEntries[$rawKey])) {
@@ -696,7 +685,6 @@ class AttendanceController extends Controller
             }
             unset($entry);
 
-            // Susun: Staf berdaftar di paling atas, diikuti yang ada log, kemudian nama mengikut abjad
             usort($entriesList, function ($a, $b) {
                 if ($a['is_registered'] !== $b['is_registered']) {
                     return $b['is_registered'] <=> $a['is_registered'];
@@ -715,7 +703,10 @@ class AttendanceController extends Controller
                 'entries' => $entriesList,
             ]);
         } catch (\Throwable $e) {
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+            return response()->json([
+                'status' => 'error',
+                'message' => config('app.debug') ? $e->getMessage() : 'Failed to preview files.',
+            ], 500);
         }
     }
 
@@ -730,7 +721,7 @@ class AttendanceController extends Controller
             }
 
             if (empty($uploadedFiles)) {
-                return response()->json(['status' => 'error', 'message' => 'Tiada fail diterima oleh pelayan.'], 422);
+                return response()->json(['status' => 'error', 'message' => 'No files received by the server.'], 422);
             }
 
             $overwriteSamePeriod = filter_var($request->input('overwrite', true), FILTER_VALIDATE_BOOLEAN);
@@ -758,7 +749,7 @@ class AttendanceController extends Controller
                 $ext = strtolower($file->getClientOriginalExtension());
 
                 if (!in_array($ext, ['xls', 'xlsx', 'csv'])) {
-                    return response()->json(['status' => 'error', 'message' => "Format fail ({$fileName}) tidak disokong."], 422);
+                    return response()->json(['status' => 'error', 'message' => "Unsupported file format ({$fileName})."], 422);
                 }
 
                 $fileNamesList[] = $fileName;
@@ -782,7 +773,9 @@ class AttendanceController extends Controller
                             }
                         }
                         if ($hasContent) {
-                            $cleanedRows[] = array_map(fn($v) => $v === null ? '' : trim((string) $v), $rVals);
+                            $cleanedRows[] = array_map(function ($v) {
+                                return $v === null ? '' : trim((string) $v);
+                            }, $rVals);
                         }
                     }
 
@@ -890,7 +883,7 @@ class AttendanceController extends Controller
                 $combinedFileLabel = $customLabel;
             } else {
                 $combinedFileLabel = count($fileNamesList) > 1
-                    ? count($fileNamesList) . ' Fail Gabungan (' . implode(', ', array_slice($fileNamesList, 0, 2)) . (count($fileNamesList) > 2 ? '...' : '') . ')'
+                    ? count($fileNamesList) . ' Merged Files (' . implode(', ', array_slice($fileNamesList, 0, 2)) . (count($fileNamesList) > 2 ? '...' : '') . ')'
                     : $fileNamesList[0];
             }
 
@@ -1062,8 +1055,8 @@ class AttendanceController extends Controller
 
             $fileCount = count($fileNamesList);
             $msg = $isOverwritten
-                ? "{$fileCount} fail Excel ({$finalPeriod}) berjaya digabungkan & dicantumkan rekod pekerjanya!"
-                : "{$fileCount} fail Excel ({$finalPeriod}) berjaya diimport!";
+                ? "{$fileCount} Excel file(s) ({$finalPeriod}) successfully merged and updated!"
+                : "{$fileCount} Excel file(s) ({$finalPeriod}) successfully imported!";
 
             return response()->json([
                 'status' => 'success',
@@ -1074,7 +1067,10 @@ class AttendanceController extends Controller
             if (DB::transactionLevel() > 0) {
                 DB::rollBack();
             }
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+            return response()->json([
+                'status' => 'error',
+                'message' => config('app.debug') ? $e->getMessage() : 'Failed to import Excel files.',
+            ], 500);
         }
     }
 
@@ -1083,12 +1079,12 @@ class AttendanceController extends Controller
         try {
             $log = DB::table('attendance_logs')->where('id', $logId)->first();
             if (!$log) {
-                return response()->json(['status' => 'error', 'message' => 'Rekod staf tidak ditemui.'], 404);
+                return response()->json(['status' => 'error', 'message' => 'Employee record not found.'], 404);
             }
 
-            $department = $request->input('department', $log->department);
-            if (!in_array($department, ['IT', 'HR'])) {
-                $department = 'IT';
+            $department = trim((string) $request->input('department', $log->department));
+            if ($department === '') {
+                $department = $log->department ?: 'IT';
             }
 
             $daysData = json_decode($log->days_data, true) ?? [];
@@ -1147,19 +1143,27 @@ class AttendanceController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Semakan manual berjaya disimpan.',
+                'message' => 'Manual revision saved successfully.',
                 'days_data' => $daysData,
                 'summary_data' => $updatedSummary,
                 'department' => $department,
             ]);
         } catch (\Throwable $e) {
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+            return response()->json([
+                'status' => 'error',
+                'message' => config('app.debug') ? $e->getMessage() : 'Failed to save manual revision.',
+            ], 500);
         }
     }
 
     public function destroy($id)
     {
-        DB::table('attendance_imports')->where('id', $id)->delete();
+        DB::transaction(function () use ($id) {
+            DB::table('attendance_logs')->where('import_id', $id)->delete();
+            DB::table('attendance_sheets')->where('import_id', $id)->delete();
+            DB::table('attendance_imports')->where('id', $id)->delete();
+        });
+
         return response()->json(['status' => 'success']);
     }
 }

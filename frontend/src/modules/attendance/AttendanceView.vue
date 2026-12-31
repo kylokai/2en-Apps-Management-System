@@ -1,25 +1,25 @@
 <template>
   <div style="display:flex;flex-direction:column;gap:8px">
-    <!-- BAR KAWALAN UTAMA GABUNGAN -->
+    <!-- MAIN CONTROL BAR -->
     <div class="card" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px">
-      <!-- Baris 1: Tajuk Ringkas & Tempoh -->
+      <!-- Row 1: Title & Period -->
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:7px">
-          <h3 style="margin:0;font-size:15px;color:#0f172a">Kehadiran &amp; Log Biometrik (IT &amp; HR)</h3>
+          <h3 style="margin:0;font-size:15px;color:#0f172a">Attendance &amp; Biometric Logs (IT &amp; HR)</h3>
           <span v-if="activeImport" class="pill blue" style="font-size:10.5px;padding:2px 8px">{{ activeImport.period_label }}</span>
           <span style="font-size:11px;color:#64748b">
-            • {{ filteredAttendLogs.length }} rekod pekerja
+            • {{ filteredAttendLogs.length }} employee records
             <template v-if="viewMode === 'master_table'">
-              (Klik nama untuk buka Jadual Grid 1–31 Hari)
+              (Click a name to open the 1–31 Day Grid)
             </template>
             <template v-else>
-              (Klik mana-mana petak tarikh untuk sunting)
+              (Click any date cell to edit)
             </template>
           </span>
         </div>
       </div>
 
-      <!-- Baris 2: Pilihan Fail + Checkbox + Padam di Sebelah Checkbox, dan Import Excel di Hujung Kanan -->
+      <!-- Row 2: File Selector + Merge Checkbox + Delete + Import Excel -->
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:6px;border-top:1px solid #f1f5f9">
         <select
           v-if="imports.length > 0"
@@ -35,13 +35,12 @@
 
         <label
           style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;cursor:pointer;background:#f1f5f9;color:#334155;padding:5px 9px;border-radius:6px"
-          title="Gabungkan log dari berbilang fail mesin pada bulan yang sama tanpa memadam semakan manual HR"
+          title="Merge logs from multiple devices for the same month without overwriting manual HR revisions"
         >
           <input type="checkbox" v-model="overwriteSameMonth" />
-          Gabung / Ganti bulan sama
+          Merge / Replace same month
         </label>
 
-        <!-- Butang Padam di Sebelah Checkbox -->
         <button
           v-if="activeImport"
           class="btn btn-sm"
@@ -54,10 +53,9 @@
             <line x1="10" y1="11" x2="10" y2="17" />
             <line x1="14" y1="11" x2="14" y2="17" />
           </svg>
-          <span>Padam</span>
+          <span>Delete</span>
         </button>
 
-        <!-- Butang Import Excel di Hujung Kanan -->
         <div style="margin-left:auto;display:flex;align-items:center">
           <button
             class="btn btn-sm btn-primary"
@@ -74,7 +72,7 @@
         </div>
       </div>
 
-      <!-- Baris 3: Penapis Dropdown (Jabatan, Susun, Carian) & Butang Kemas Kini Log HR -->
+      <!-- Row 3: Filters & Update HR Log -->
       <div
         v-if="activeImport"
         style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding-top:7px;border-top:1px solid #e2e8f0"
@@ -84,29 +82,29 @@
             v-model="selectedDept"
             class="input"
             style="width:auto;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer"
-            title="Tapis mengikut jabatan"
+            title="Filter by department"
           >
-            <option value="ALL">Jabatan: Semua</option>
-            <option value="IT">Jabatan: IT</option>
-            <option value="HR">Jabatan: HR</option>
+            <option value="ALL">Dept: All</option>
+            <option value="IT">Dept: IT</option>
+            <option value="HR">Dept: HR</option>
           </select>
 
           <select
             v-model="sortBy"
             class="input"
             style="width:auto;padding:4px 9px;font-size:11.5px;cursor:pointer"
-            title="Susun senarai pekerja"
+            title="Sort employee list"
           >
-            <option value="name_asc">Susun: Nama (A–Z)</option>
-            <option value="name_desc">Susun: Nama (Z–A)</option>
-            <option value="id_asc">Susun: ID (1–9)</option>
+            <option value="name_asc">Sort: Name (A–Z)</option>
+            <option value="name_desc">Sort: Name (Z–A)</option>
+            <option value="id_asc">Sort: ID (1–9)</option>
           </select>
 
           <input
             v-model="searchQuery"
             type="text"
             class="input"
-            placeholder="Cari nama / ID..."
+            placeholder="Search name / ID..."
             style="width:170px;padding:4px 9px;font-size:11.5px"
           />
         </div>
@@ -120,12 +118,12 @@
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
           </svg>
-          <span>Kemas Kini Log HR</span>
+          <span>Update HR Log</span>
         </button>
       </div>
     </div>
 
-    <!-- MESEJ STATUS -->
+    <!-- STATUS MESSAGE -->
     <div
       v-if="statusMessage"
       class="card"
@@ -141,36 +139,18 @@
       {{ statusMessage }}
     </div>
 
-    <!-- PETUNJUK WARNA STATUS (DI TENGAH) -->
+    <!-- COMPACT STATUS LEGEND (1 ROW + TOOLTIPS) -->
     <div v-if="activeImport" class="card color-legend-footer">
-      <span style="font-size:11px;font-weight:700;color:#334155">Petunjuk Warna Status:</span>
-      <div class="legend-item">
-        <span class="badge-soft badge-green">Hadir Normal</span>
-        <span>Masuk &amp; keluar tepat waktu (09:00–18:00)</span>
-      </div>
-      <div class="legend-item">
-        <span class="badge-soft badge-blue">Syif Siang (A)</span>
-        <span>Syif 12 jam siang (09:00–21:00)</span>
-      </div>
-      <div class="legend-item">
-        <span class="badge-soft badge-purple">OT 24J / Syif Malam (B)</span>
-        <span>Syif malam (21:00–09:00) atau kerja lebih masa</span>
-      </div>
-      <div class="legend-item">
-        <span class="badge-soft badge-danger">LATE / MIA</span>
-        <span>Masuk lewat (selepas 09:00 / 21:00) atau tidak hadir tanpa notis</span>
-      </div>
-      <div class="legend-item">
-        <span class="badge-soft badge-amber">MISSED</span>
-        <span>Lupa imbas keluar (tiada rekod Clock-Out)</span>
-      </div>
-      <div class="legend-item">
-        <span class="badge-soft badge-teal">Site / WFA / Cuti</span>
-        <span>Bertugas di tapak luar, WFA/WFH, atau cuti diluluskan</span>
-      </div>
+      <span style="font-size:11px;font-weight:700;color:#334155">Status:</span>
+      <span class="badge-soft badge-green" style="cursor:help" title="On-time clock-in & clock-out (09:00–18:00)">Normal</span>
+      <span class="badge-soft badge-blue" style="cursor:help" title="12-hour day shift (09:00–21:00)">Shift A</span>
+      <span class="badge-soft badge-purple" style="cursor:help" title="Night shift (21:00–09:00) or overtime">OT / Shift B</span>
+      <span class="badge-soft badge-danger" style="cursor:help" title="Late clock-in (after 09:00 / 21:00) or absent without notice">Late / MIA</span>
+      <span class="badge-soft badge-amber" style="cursor:help" title="Missing clock-out record">Missed</span>
+      <span class="badge-soft badge-teal" style="cursor:help" title="Client site duty, WFA/WFH, or approved leave">Site / WFA / Leave</span>
     </div>
 
-    <!-- KEADAAN KOSONG -->
+    <!-- EMPTY STATE -->
     <div v-if="!loading && !activeImport" class="card" style="text-align:center;padding:38px 20px">
       <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:#eff6ff;color:#2563eb;margin-bottom:10px">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -181,9 +161,9 @@
           <polyline points="10 9 9 9 8 9" />
         </svg>
       </div>
-      <h4 style="margin:0 0 6px;color:#0f172a">Tiada Rekod Kehadiran Diimport Lagi</h4>
+      <h4 style="margin:0 0 6px;color:#0f172a">No Attendance Records Imported Yet</h4>
       <p style="margin:0 0 14px;color:#64748b;max-width:460px;margin-inline:auto;font-size:12.5px">
-        Klik butang biru <strong>Import Excel</strong> untuk memuat naik 1 atau beberapa fail mesin biometrik sekaligus (cth: 4 fail mesin HQ) dan padankan nama pekerja.
+        Click the blue <strong>Import Excel</strong> button to upload one or multiple biometric files at once (e.g., 4 HQ device files) and map employee names.
       </p>
       <button
         class="btn btn-primary"
@@ -195,13 +175,12 @@
           <polyline points="17 8 12 3 7 8" />
           <line x1="12" y1="3" x2="12" y2="15" />
         </svg>
-        <span>Import Excel Sekarang</span>
+        <span>Import Excel Now</span>
       </button>
     </div>
 
-    <!-- KONTENA UTAMA JADUAL DENGAN TAB DI ATAS -->
+    <!-- MAIN TABLE CONTAINER WITH TABS -->
     <div v-if="activeImport" class="card" style="padding:0;overflow:hidden">
-      <!-- Bar Tab di Atas Jadual -->
       <div class="table-tabs-bar">
         <div class="table-tabs-list">
           <button
@@ -214,7 +193,7 @@
               <line x1="12" y1="20" x2="12" y2="4" />
               <line x1="6" y1="20" x2="6" y2="14" />
             </svg>
-            <span>Ringkasan Semua Staf</span>
+            <span>All Staff Summary</span>
           </button>
 
           <button
@@ -228,28 +207,28 @@
               <line x1="8" y1="2" x2="8" y2="6" />
               <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
-            <span>Jadual Grid Excel (1–31 Hari)</span>
+            <span>Excel Grid (Days 1–31)</span>
           </button>
         </div>
       </div>
 
-      <!-- PAPARAN 1: RINGKASAN BULANAN SEMUA PEKERJA -->
+      <!-- VIEW 1: MASTER SUMMARY TABLE -->
       <div v-if="viewMode === 'master_table'" style="padding:10px 12px">
         <div class="master-table-wrap">
           <table class="master-table">
             <thead>
               <tr>
                 <th style="width:44px;text-align:center">ID</th>
-                <th style="text-align:left">Nama Pekerja / Intern</th>
-                <th style="width:76px;text-align:center">Jabatan</th>
-                <th style="width:112px;text-align:center">Kategori Syif</th>
-                <th style="width:68px;text-align:center">Hadir</th>
-                <th style="width:78px;text-align:center">Jumlah Jam</th>
-                <th style="width:94px;text-align:center">OT Bulanan</th>
-                <th style="width:98px;text-align:center">Lewat</th>
-                <th style="width:68px;text-align:center">Lupa Out</th>
+                <th style="text-align:left">Employee / Intern Name</th>
+                <th style="width:76px;text-align:center">Dept</th>
+                <th style="width:112px;text-align:center">Shift Type</th>
+                <th style="width:68px;text-align:center">Present</th>
+                <th style="width:78px;text-align:center">Total Hrs</th>
+                <th style="width:94px;text-align:center">Monthly OT</th>
+                <th style="width:98px;text-align:center">Late</th>
+                <th style="width:68px;text-align:center">Missed Out</th>
                 <th style="width:120px;text-align:center">Site / WFA</th>
-                <th style="width:72px;text-align:center">Cuti / Off</th>
+                <th style="width:72px;text-align:center">Leave / Off</th>
                 <th style="width:52px;text-align:center">MIA</th>
               </tr>
             </thead>
@@ -269,7 +248,7 @@
                 <td
                   class="cell-name"
                   style="cursor:pointer"
-                  title="Klik untuk buka Jadual Grid Excel (1–31 Hari) staf ini"
+                  title="Click to open Excel Grid (Days 1–31) for this employee"
                   @click="focusStaffMatrix(staff)"
                 >
                   {{ staff.staff_name }}
@@ -291,15 +270,15 @@
                     v-if="staff.summary_data?.ot_eligible"
                     class="badge-soft badge-purple"
                   >
-                    Syif 24J • OT
+                    24H Shift • OT
                   </span>
                   <span v-else class="badge-soft badge-neutral">
-                    Pejabat 9–6
+                    Office 9–6
                   </span>
                 </td>
 
                 <td class="cell-num" style="font-weight:700;color:#15803d">
-                  {{ staff.summary_data?.calc_present_days ?? 0 }} hari
+                  {{ staff.summary_data?.calc_present_days ?? 0 }}d
                 </td>
 
                 <td class="cell-num" style="font-weight:700;color:#0f172a">
@@ -311,9 +290,9 @@
                     v-if="staff.summary_data?.ot_eligible && (staff.summary_data?.calc_ot_days ?? 0) > 0"
                     style="font-weight:700;color:#6d28d9"
                   >
-                    {{ staff.summary_data?.calc_ot_hours ?? '0j 00m' }}
+                    {{ staff.summary_data?.calc_ot_hours ?? '0h 00m' }}
                   </span>
-                  <span v-else-if="staff.summary_data?.ot_eligible" class="num-zero">0j 00m</span>
+                  <span v-else-if="staff.summary_data?.ot_eligible" class="num-zero">0h 00m</span>
                   <span v-else class="num-zero">—</span>
                 </td>
 
@@ -332,7 +311,7 @@
                     v-if="(staff.summary_data?.calc_missing_out ?? 0) > 0"
                     style="font-weight:700;color:#b45309"
                   >
-                    {{ staff.summary_data.calc_missing_out }}h
+                    {{ staff.summary_data.calc_missing_out }}d
                   </span>
                   <span v-else class="num-zero">0</span>
                 </td>
@@ -345,7 +324,7 @@
                     v-if="countSpecialDays(staff).siteOrWfa > 0"
                     class="badge-soft badge-teal"
                   >
-                    {{ countSpecialDays(staff).siteOrWfa }}h ({{ countSpecialDays(staff).siteShortList }})
+                    {{ countSpecialDays(staff).siteOrWfa }}d ({{ countSpecialDays(staff).siteShortList }})
                   </span>
                   <span v-else class="num-zero">0</span>
                 </td>
@@ -355,7 +334,7 @@
                     v-if="countSpecialDays(staff).leaveOrOff > 0"
                     style="font-weight:600;color:#334155"
                   >
-                    {{ countSpecialDays(staff).leaveOrOff }}h
+                    {{ countSpecialDays(staff).leaveOrOff }}d
                   </span>
                   <span v-else class="num-zero">0</span>
                 </td>
@@ -365,7 +344,7 @@
                     v-if="countSpecialDays(staff).mia > 0"
                     style="font-weight:700;color:#b91c1c"
                   >
-                    {{ countSpecialDays(staff).mia }}h
+                    {{ countSpecialDays(staff).mia }}d
                   </span>
                   <span v-else class="num-zero">0</span>
                 </td>
@@ -373,7 +352,7 @@
 
               <tr v-if="filteredAttendLogs.length === 0">
                 <td colspan="12" style="text-align:center;padding:20px;color:#64748b">
-                  Tiada rekod pekerja ditemui untuk carian ini.
+                  No employee records found for this search.
                 </td>
               </tr>
             </tbody>
@@ -381,14 +360,14 @@
         </div>
       </div>
 
-      <!-- PAPARAN 2: JADUAL GRID EXCEL PADAT (1–31 HARI) -->
+      <!-- VIEW 2: COMPACT EXCEL GRID (DAYS 1–31) -->
       <div v-else style="padding:10px 12px">
         <div class="excel-matrix-wrap">
           <table class="excel-matrix">
             <thead>
               <tr>
                 <th class="sticky-col-id sticky-top-header">ID</th>
-                <th class="sticky-col-name sticky-top-header">Nama Pekerja</th>
+                <th class="sticky-col-name sticky-top-header">Employee Name</th>
                 <th class="sticky-top-header" style="min-width:46px;max-width:46px">Dept</th>
                 <th
                   v-for="dayNum in 31"
@@ -426,7 +405,7 @@
                       v-if="staff.summary_data?.ot_eligible"
                       style="font-size:8px;font-weight:700;color:#6d28d9"
                     >
-                      Syif 24J
+                      24H Shift
                     </span>
                     <span v-else style="font-size:8px;color:#64748b">
                       9–6
@@ -512,7 +491,7 @@
 
               <tr v-if="filteredAttendLogs.length === 0">
                 <td colspan="34" style="text-align:center;padding:20px;color:#64748b">
-                  Tiada rekod pekerja ditemui untuk carian ini.
+                  No employee records found for this search.
                 </td>
               </tr>
             </tbody>
@@ -521,25 +500,24 @@
       </div>
     </div>
 
-    <!-- MODAL IMPORT MULTI-FAIL & HUMANIZE NAMA PEKERJA -->
+    <!-- MULTI-FILE IMPORT & MERGE MODAL -->
     <div
       v-if="importModal.open"
       style="position:fixed;inset:0;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px"
       @click.self="closeImportModal"
     >
       <div class="card" style="width:100%;max-width:740px;max-height:90vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
-        <!-- Header Modal dengan Butang Pangkah (X) di Atas -->
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px">
           <div>
             <h4 style="margin:0;color:#0f172a;font-size:15px">
-              {{ importModal.step === 1 ? 'Import Fail Kehadiran Excel (Berbilang Mesin)' : 'Semak, Tapis & Cantumkan Nama Pekerja' }}
+              {{ importModal.step === 1 ? 'Import Attendance Excel Files' : 'Review, Filter & Merge Employees' }}
             </h4>
             <div style="font-size:11.5px;color:#64748b;margin-top:2px">
               <template v-if="importModal.step === 1">
-                Muat naik 1 atau banyak fail Excel sekaligus (cth: 4 fail mesin HQ) dan namakan rekod ini
+                Upload one or multiple Excel files at once (e.g., 4 HQ device files) and label this import
               </template>
               <template v-else>
-                Menunjukkan {{ filteredHumanizeEntries.length }} daripada {{ importModal.humanizeEntries.length }} rekod dalam {{ importModal.files.length }} fail Excel
+                Showing {{ filteredHumanizeEntries.length }} of {{ importModal.humanizeEntries.length }} records from {{ importModal.files.length }} Excel file(s)
               </template>
             </div>
           </div>
@@ -547,7 +525,7 @@
           <button
             class="btn btn-sm"
             style="display:inline-flex;align-items:center;justify-content:center;padding:5px 8px"
-            title="Tutup"
+            title="Close"
             @click="closeImportModal"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -557,24 +535,23 @@
           </button>
         </div>
 
-        <!-- LANGKAH 1: RENAME LABEL, DRAG & DROP MULTI-FILE, DAN JADUAL SENARAI FAIL -->
+        <!-- STEP 1: FILE UPLOAD -->
         <template v-if="importModal.step === 1">
           <div>
             <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;color:#334155">
-              Nama / Label Rekod Import (HR boleh ubah suai)
+              Import Record Label
             </label>
             <input
               v-model="importModal.customLabel"
               type="text"
               class="input"
-              placeholder="Cth: HQ Gabungan (4 Mesin) - Nov 2026"
+              placeholder="e.g., HQ Merged (4 Devices) - Nov 2026"
             />
           </div>
 
-          <!-- Kotak Drag & Drop / Tambah Banyak Fail -->
           <div>
             <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;color:#334155">
-              Muat Naik Fail Excel (.xls, .xlsx, .csv)
+              Upload Excel Files (.xls, .xlsx, .csv)
             </label>
             <input
               ref="modalFileInput"
@@ -600,26 +577,25 @@
                 </svg>
               </div>
               <div style="font-size:13px;font-weight:700;color:#1e293b">
-                Seret &amp; lepas (Drag &amp; Drop) fail Excel di sini, atau klik untuk pilih
+                Drag &amp; drop Excel files here, or click to browse
               </div>
               <div style="font-size:11.5px;color:#64748b;margin-top:2px">
-                Boleh pilih banyak fail sekaligus (cth: 4 fail mesin HQ) atau tambah lagi fail secara berperingkat
+                You can select multiple files at once or add more files step by step
               </div>
             </div>
           </div>
 
-          <!-- Jadual Senarai Fail yang Dipilih -->
           <div v-if="importModal.files.length > 0">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
               <span style="font-size:12px;font-weight:700;color:#334155">
-                Senarai Fail Dipilih ({{ importModal.files.length }} fail)
+                Selected Files ({{ importModal.files.length }})
               </span>
               <button
                 class="btn btn-sm"
                 style="font-size:11px;padding:2px 8px"
                 @click="$refs.modalFileInput.click()"
               >
-                + Tambah Fail Lagi
+                + Add More Files
               </button>
             </div>
 
@@ -627,7 +603,7 @@
               <table class="master-table">
                 <thead>
                   <tr>
-                    <th style="text-align:left">Nama Fail</th>
+                    <th style="text-align:left">File Name</th>
                     <th style="width:100px;text-align:center">Size</th>
                     <th style="width:76px;text-align:center">Action</th>
                   </tr>
@@ -644,7 +620,7 @@
                       <button
                         class="btn btn-sm"
                         style="display:inline-flex;align-items:center;justify-content:center;color:#b91c1c;border-color:#fecaca;background:#fef2f2;padding:4px 7px"
-                        title="Buang fail ini"
+                        title="Remove file"
                         @click="removeModalFile(idx)"
                       >
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -669,73 +645,80 @@
           </div>
 
           <div style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #e2e8f0;padding-top:10px">
-            <button class="btn" @click="closeImportModal">Batal</button>
+            <button class="btn" @click="closeImportModal">Cancel</button>
             <button
               class="btn btn-primary"
               :disabled="importModal.files.length === 0 || importModal.previewing"
               @click="goToHumanizeStep"
             >
-              {{ importModal.previewing ? 'Mengimbas Nama Pekerja...' : 'Seterusnya: Semak & Humanize Nama' }}
+              {{ importModal.previewing ? 'Scanning Employees...' : 'Next: Review & Merge Names' }}
             </button>
           </div>
         </template>
 
-        <!-- LANGKAH 2: HUMANIZE & PADANKAN NAMA PEKERJA SECARA DINAMIK -->
+        <!-- STEP 2: REVIEW, FILTER & MERGE (MyPelantikan Style) -->
         <template v-else>
           <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:8px 11px;border-radius:7px;font-size:11.5px;line-height:1.45">
-            <strong>Panduan Cantuman Dinamik:</strong> Tandakan kotak semak (✔) pada pekerja yang ingin diimport. Klik butang <strong>Edit</strong> di lajur kanan jika ingin menukar ejaan kepada <strong>Nama Rasmi</strong> atau mencantumkan nama dari fail mesin yang berbeza. Padanan akan diingati untuk import seterusnya.
+            <strong>Merge Guide:</strong> Check the employees to import. Click <strong>Edit</strong> to standardize names or merge duplicates across files. Mappings are saved for future imports.
           </div>
 
-          <!-- Bar Carian & Butang Tapisan Dinamik -->
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
-              <input
-                v-model="importModal.searchFilter"
-                type="text"
-                class="input"
-                placeholder="Cari nama / ID mesin..."
-                style="width:185px;padding:4px 8px;font-size:11.5px"
-              />
-              <span style="font-size:11.5px;font-weight:700;color:#334155">
-                Dipilih: {{ selectedHumanizeCount }} / {{ importModal.humanizeEntries.length }}
-              </span>
-            </div>
+          <!-- Full-width Search Bar -->
+          <input
+            v-model="importModal.searchFilter"
+            type="text"
+            class="input"
+            placeholder="Search name or device ID..."
+            style="width:100%;padding:7px 12px;font-size:12px"
+          />
 
-            <div style="display:flex;flex-wrap:wrap;gap:5px">
-              <button
-                class="btn btn-sm"
-                style="font-size:11px;padding:3px 8px"
-                title="Pilih pekerja yang mempunyai rekod imbasan hadir bulan ini sahaja"
-                @click="selectOnlyWithLogs"
+          <!-- Select All Checkbox + With Logs Only Toggle + Selected Count -->
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:0 2px">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#334155;cursor:pointer">
+                <input
+                  type="checkbox"
+                  :checked="isAllFilteredSelected"
+                  @change="toggleSelectAllFiltered($event.target.checked)"
+                />
+                <span>Select All ({{ filteredHumanizeEntries.length }})</span>
+              </label>
+
+              <label
+                style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;padding:3px 9px;border-radius:999px;cursor:pointer"
+                title="Show or select only employees with attendance logs this month"
               >
-                Ada Log Sahaja
-              </button>
+                <input
+                  type="checkbox"
+                  v-model="importModal.withLogsOnly"
+                  @change="onWithLogsOnlyChange"
+                />
+                <span>With Logs Only</span>
+              </label>
+
               <button
                 v-if="hasAnyRegisteredStaff"
                 class="btn btn-sm"
-                style="font-size:11px;padding:3px 8px"
-                title="Pilih pekerja yang telah didaftarkan dalam jadual Staf sistem"
+                style="font-size:11px;padding:2px 8px;border-radius:999px"
+                title="Select only employees registered in the system"
                 @click="selectOnlyRegistered"
               >
-                Staf Berdaftar Sahaja
-              </button>
-              <button class="btn btn-sm" style="font-size:11px;padding:3px 8px" @click="selectAllHumanize(true)">
-                Pilih Semua
-              </button>
-              <button class="btn btn-sm" style="font-size:11px;padding:3px 8px" @click="selectAllHumanize(false)">
-                Kosongkan
+                Registered Only
               </button>
             </div>
+
+            <span style="font-size:12px;font-weight:600;color:#64748b">
+              {{ selectedHumanizeCount }} selected
+            </span>
           </div>
 
           <div class="master-table-wrap" style="max-height:340px;overflow-y:auto">
             <table class="master-table">
               <thead>
                 <tr>
-                  <th style="width:36px;text-align:center">Ambil</th>
-                  <th style="text-align:left">Nama Asal di Mesin</th>
-                  <th style="width:165px;text-align:left">Sumber Fail</th>
-                  <th style="text-align:left">Nama Rasmi (Humanize / Cantum)</th>
+                  <th style="width:36px;text-align:center"></th>
+                  <th style="text-align:left">Original Name</th>
+                  <th style="width:165px;text-align:left">Source Files</th>
+                  <th style="text-align:left">Standard Name</th>
                 </tr>
               </thead>
               <tbody>
@@ -750,17 +733,17 @@
                   <td style="white-space:normal">
                     <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
                       <span style="font-weight:700;color:#0f172a">{{ item.raw_name }}</span>
-                      <span v-if="item.is_registered" class="badge-soft badge-green" style="font-size:8.5px">Staf Sistem</span>
-                      <span v-else-if="(item.active_days || 0) > 0" class="badge-soft badge-blue" style="font-size:8.5px">{{ item.active_days }}h log</span>
+                      <span v-if="item.is_registered" class="badge-soft badge-green" style="font-size:8.5px">Registered</span>
+                      <span v-else-if="(item.active_days || 0) > 0" class="badge-soft badge-blue" style="font-size:8.5px">{{ item.active_days }}d log</span>
                       <span v-else class="badge-soft badge-neutral" style="font-size:8.5px">0 log</span>
                     </div>
-                    <div style="font-size:10px;color:#64748b">ID Mesin: {{ item.device_ids.join(', ') }}</div>
+                    <div style="font-size:10px;color:#64748b">Device ID: {{ item.device_ids.join(', ') }}</div>
                   </td>
                   <td style="font-size:10.5px;color:#475569;white-space:normal;word-break:break-word">
                     {{ item.sources.join(', ') }}
                   </td>
                   <td>
-                    <!-- MOD PAPARAN BIASA + BUTANG EDIT -->
+                    <!-- VIEW MODE + EDIT BUTTON -->
                     <div
                       v-if="!item.is_editing"
                       style="display:flex;align-items:center;justify-content:space-between;gap:8px"
@@ -773,8 +756,8 @@
                         type="button"
                         class="btn btn-sm"
                         style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:10.5px;background:#f8fafc;border-color:#cbd5e1;color:#334155;flex-shrink:0"
-                        title="Sunting atau cantumkan nama rasmi pekerja ini"
-                        @click="item.is_editing = true"
+                        title="Edit or merge this employee's standard name"
+                        @click="openNameEdit(item)"
                       >
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -784,7 +767,7 @@
                       </button>
                     </div>
 
-                    <!-- MOD SUNTINGAN APABILA BUTANG EDIT DITEKAN -->
+                    <!-- EDIT MODE WITH CUSTOM SEARCH AUTOCOMPLETE -->
                     <div v-else style="display:flex;flex-direction:column;gap:4px">
                       <div style="display:flex;align-items:center;gap:4px">
                         <input
@@ -792,38 +775,60 @@
                           type="text"
                           class="input"
                           style="padding:3px 7px;font-size:11.5px;font-weight:700;text-transform:uppercase"
-                          placeholder="Taip nama rasmi..."
+                          placeholder="Standard name..."
                           @keyup.enter="item.is_editing = false"
                         />
                         <button
                           type="button"
                           class="btn btn-sm btn-primary"
-                          style="padding:3px 8px;font-size:10.5px;flex-shrink:0"
+                          style="padding:3px 9px;font-size:10.5px;flex-shrink:0"
                           @click="item.is_editing = false"
                         >
-                          Selesai
+                          Done
                         </button>
                       </div>
 
-                      <select
-                        v-if="uniqueTargetNames.length > 1"
-                        :value="item.target_name"
-                        @change="item.target_name = $event.target.value; item.is_editing = false"
-                        class="input"
-                        style="padding:2px 6px;font-size:10.5px;color:#475569;background:#f8fafc"
-                      >
-                        <option value="" disabled>-- Padankan dengan nama lain --</option>
-                        <option v-for="tName in uniqueTargetNames" :key="tName" :value="tName">
-                          Cantum ke: {{ tName }}
-                        </option>
-                      </select>
+                      <div v-if="uniqueTargetNames.length > 1" style="position:relative">
+                        <input
+                          v-model="item.mergeSearch"
+                          type="text"
+                          class="input"
+                          style="padding:4px 8px;font-size:11px;color:#334155;background:#f8fafc;width:100%"
+                          placeholder="Type to search & merge..."
+                          @keydown.enter.prevent="applyFirstMatch(item)"
+                        />
+
+                        <!-- White autocomplete dropdown shown only while typing -->
+                        <div
+                          v-if="item.mergeSearch && item.mergeSearch.trim().length > 0"
+                          style="position:absolute;top:100%;left:0;right:0;z-index:50;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;margin-top:2px;max-height:140px;overflow-y:auto;box-shadow:0 6px 16px rgba(15,23,42,0.12)"
+                        >
+                          <div
+                            v-for="tName in getFilteredMergeNames(item.mergeSearch)"
+                            :key="tName"
+                            @mousedown.prevent="selectMergeName(item, tName)"
+                            style="padding:5px 9px;font-size:11px;font-weight:600;color:#1e293b;cursor:pointer;border-bottom:1px solid #f1f5f9"
+                            @mouseover="$event.currentTarget.style.background = '#eff6ff'"
+                            @mouseleave="$event.currentTarget.style.background = '#ffffff'"
+                          >
+                            {{ tName }}
+                          </div>
+
+                          <div
+                            v-if="getFilteredMergeNames(item.mergeSearch).length === 0"
+                            style="padding:6px 9px;font-size:11px;color:#94a3b8"
+                          >
+                            No matching name found.
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </td>
                 </tr>
 
                 <tr v-if="filteredHumanizeEntries.length === 0">
                   <td colspan="4" style="text-align:center;padding:20px;color:#64748b">
-                    Tiada nama pekerja sepadan dengan carian anda.
+                    No matching employee names found.
                   </td>
                 </tr>
               </tbody>
@@ -839,16 +844,16 @@
 
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #e2e8f0;padding-top:10px">
             <button class="btn" :disabled="uploading" @click="importModal.step = 1">
-              Kembali ke Senarai Fail
+              Back to Files
             </button>
             <div style="display:flex;gap:8px">
-              <button class="btn" :disabled="uploading" @click="closeImportModal">Batal</button>
+              <button class="btn" :disabled="uploading" @click="closeImportModal">Cancel</button>
               <button
                 class="btn btn-primary"
                 :disabled="uploading || selectedHumanizeCount === 0"
                 @click="submitFinalImport"
               >
-                {{ uploading ? 'Menyimpan & Menggabung...' : `Sahkan & Import (${selectedHumanizeCount} Rekod)` }}
+                {{ uploading ? 'Saving & Merging...' : `Confirm & Import (${selectedHumanizeCount})` }}
               </button>
             </div>
           </div>
@@ -856,7 +861,7 @@
       </div>
     </div>
 
-    <!-- MODAL SEMAKAN MANUAL HR -->
+    <!-- MANUAL HR REVISION MODAL -->
     <div
       v-if="reviseModal.open"
       style="position:fixed;inset:0;background:rgba(15,23,42,0.5);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px"
@@ -865,15 +870,15 @@
       <div class="card" style="width:100%;max-width:470px;display:flex;flex-direction:column;gap:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px">
           <div>
-            <h4 style="margin:0;color:#0f172a">Kemas Kini Log &amp; Lokasi Tugas (HR)</h4>
+            <h4 style="margin:0;color:#0f172a">Update Log &amp; Duty Location (HR)</h4>
             <div style="font-size:12px;color:#64748b;margin-top:2px">
-              Tetapkan lokasi site/pejabat, syif roster, atau betulkan masa hadir
+              Set site/office location, roster shift, or adjust attendance time
             </div>
           </div>
           <button
             class="btn btn-sm"
             style="display:inline-flex;align-items:center;justify-content:center;padding:4px 7px"
-            title="Tutup"
+            title="Close"
             @click="reviseModal.open = false"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
@@ -885,7 +890,7 @@
 
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px">
           <div>
-            <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;color:#334155">Nama Staf / Intern</label>
+            <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;color:#334155">Employee / Intern Name</label>
             <div
               v-if="reviseModal.isLocked"
               style="padding:7px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;color:#0f172a;font-size:13px"
@@ -899,15 +904,15 @@
             </select>
           </div>
           <div>
-            <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;color:#334155">Hari ke-</label>
+            <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;color:#334155">Day</label>
             <div
               v-if="reviseModal.isLocked"
               style="padding:7px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;color:#0f172a;font-size:13px"
             >
-              Hari {{ reviseModal.day }}
+              Day {{ reviseModal.day }}
             </div>
             <select v-else v-model="reviseModal.day" @change="onModalStaffOrDayChange" class="input">
-              <option v-for="n in 31" :key="n" :value="n">Hari {{ n }}</option>
+              <option v-for="n in 31" :key="n" :value="n">Day {{ n }}</option>
             </select>
           </div>
         </div>
@@ -916,7 +921,7 @@
           v-if="reviseModal.rawTimes.length > 0"
           style="background:#f8fafc;border:1px solid #e2e8f0;padding:8px 12px;border-radius:8px;font-size:12px"
         >
-          <strong style="color:#334155">Log Asal Mesin ({{ reviseModal.rawTimes.length }} imbasan):</strong>
+          <strong style="color:#334155">Raw Device Logs ({{ reviseModal.rawTimes.length }} scans):</strong>
           <div style="font-family:monospace;margin-top:4px;color:#0f172a">
             {{ reviseModal.rawTimes.join('  |  ') }}
           </div>
@@ -939,53 +944,53 @@
 
         <div>
           <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;color:#334155">
-            Lokasi Tugas / Kod Syif / Status Kehadiran
+            Duty Location / Shift Code / Status
           </label>
           <select v-model="reviseModal.status" class="input">
-            <option value="">Auto (Kesan dari Masa Clock-In &amp; Out)</option>
-            <optgroup label="Lokasi Tugas &amp; Kerja Luar">
+            <option value="">Auto (Detect from Clock-In &amp; Out)</option>
+            <optgroup label="Duty Location &amp; Remote">
               <option value="WFA">WFA — Work From Anywhere</option>
               <option value="WFH">WFH — Work From Home</option>
-              <option value="ClientSite">ClientSite — Tapak Pelanggan (Client Site)</option>
-              <option value="HQ Office">HQ Office — Ibu Pejabat (HQ)</option>
-              <option value="BPH Site">BPH Site — Tapak BPH</option>
-              <option value="SPRM Site">SPRM Site — Tapak SPRM</option>
-              <option value="JPS Office">JPS Office — Pejabat JPS</option>
+              <option value="ClientSite">ClientSite — Client Site</option>
+              <option value="HQ Office">HQ Office — Headquarters</option>
+              <option value="BPH Site">BPH Site — BPH Site</option>
+              <option value="SPRM Site">SPRM Site — SPRM Site</option>
+              <option value="JPS Office">JPS Office — JPS Office</option>
             </optgroup>
-            <optgroup label="Syif Tugas &amp; OT Roster JPS">
-              <option value="OT">OT — Kerja Lebih Masa / Ganti Off Day (100% Kira OT)</option>
-              <option value="A (0900-2100)">A — Syif Siang 12J (09:00 - 21:00)</option>
-              <option value="B (2100-0900)">B — Syif Malam 12J (21:00 - 09:00)</option>
-              <option value="BA">BA — Backup Shift A (12J)</option>
-              <option value="BB">BB — Backup Shift B (12J)</option>
-              <option value="N (0900-1800)">N — Waktu Normal (09:00 - 18:00)</option>
+            <optgroup label="JPS Shift &amp; OT Roster">
+              <option value="OT">OT — Overtime / Off Day Replacement (100% OT)</option>
+              <option value="A (0900-2100)">A — 12H Day Shift (09:00 - 21:00)</option>
+              <option value="B (2100-0900)">B — 12H Night Shift (21:00 - 09:00)</option>
+              <option value="BA">BA — Backup Shift A (12H)</option>
+              <option value="BB">BB — Backup Shift B (12H)</option>
+              <option value="N (0900-1800)">N — Normal Hours (09:00 - 18:00)</option>
             </optgroup>
-            <optgroup label="Cuti, Hari Rehat &amp; Ketidakhadiran">
-              <option value="C">C — Off Day (Hari Rehat)</option>
-              <option value="AL">AL — Annual Leave (Cuti Tahunan)</option>
-              <option value="EL">EL — Emergency Leave (Cuti Kecemasan)</option>
-              <option value="MC">MC — Medical Certificate (Cuti Sakit)</option>
-              <option value="MIA">MIA — Missing In Action (Tiada Rekod / Tidak Hadir Tanpa Notis)</option>
+            <optgroup label="Leave, Off Day &amp; Absence">
+              <option value="C">C — Off Day</option>
+              <option value="AL">AL — Annual Leave</option>
+              <option value="EL">EL — Emergency Leave</option>
+              <option value="MC">MC — Medical Leave</option>
+              <option value="MIA">MIA — Missing In Action (Absent Without Notice)</option>
             </optgroup>
           </select>
         </div>
 
         <div>
           <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;color:#334155">
-            Catatan Semakan HR
+            HR Revision Remark
           </label>
           <input
             v-model="reviseModal.remark"
             type="text"
             class="input"
-            placeholder="Cth: Ada bengkel / Bertugas di BPH Site / WFA"
+            placeholder="e.g., Workshop / Assigned to BPH Site / WFA"
           />
         </div>
 
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
-          <button class="btn" @click="reviseModal.open = false">Batal</button>
+          <button class="btn" @click="reviseModal.open = false">Cancel</button>
           <button class="btn btn-primary" :disabled="savingRevise" @click="saveRevision">
-            {{ savingRevise ? 'Menyimpan...' : 'Simpan Semakan Manual' }}
+            {{ savingRevise ? 'Saving...' : 'Save Manual Revision' }}
           </button>
         </div>
       </div>
@@ -1027,7 +1032,7 @@ const saveAliasesToMemory = (newMap) => {
     const existing = getSavedAliases();
     localStorage.setItem(SAVED_ALIAS_STORAGE_KEY, JSON.stringify({ ...existing, ...newMap }));
   } catch {
-    // Abaikan jika pelayar menyekat localStorage
+    // Ignore if localStorage is blocked
   }
 };
 
@@ -1039,6 +1044,7 @@ const importModal = ref({
   isDragging: false,
   previewing: false,
   searchFilter: '',
+  withLogsOnly: false,
   humanizeEntries: [],
   error: '',
 });
@@ -1100,13 +1106,13 @@ const fetchData = async (importId = null) => {
     attendLogs.value = res.data.attend_logs || [];
   } catch (err) {
     statusError.value = true;
-    statusMessage.value = 'Gagal memuatkan data kehadiran dari pelayan.';
+    statusMessage.value = 'Failed to load attendance data from server.';
   } finally {
     loading.value = false;
   }
 };
 
-/* FUNGSI MODAL IMPORT & HUMANIZE DINAMIK */
+/* MULTI-FILE IMPORT & MERGE MODAL */
 const openImportModal = () => {
   importModal.value = {
     open: true,
@@ -1116,6 +1122,7 @@ const openImportModal = () => {
     isDragging: false,
     previewing: false,
     searchFilter: '',
+    withLogsOnly: false,
     humanizeEntries: [],
     error: '',
   };
@@ -1141,7 +1148,7 @@ const appendFilesToModal = (newFilesList) => {
   if (!importModal.value.customLabel && importModal.value.files.length > 0) {
     const first = importModal.value.files[0].name.replace(/\.[^/.]+$/, '');
     importModal.value.customLabel = importModal.value.files.length > 1
-      ? `${first} (+${importModal.value.files.length - 1} fail)`
+      ? `${first} (+${importModal.value.files.length - 1} files)`
       : first;
   }
 };
@@ -1170,13 +1177,17 @@ const formatFileSize = (bytes) => {
 
 const filteredHumanizeEntries = computed(() => {
   const q = (importModal.value.searchFilter || '').trim().toLowerCase();
-  if (!q) return importModal.value.humanizeEntries;
-  return importModal.value.humanizeEntries.filter(
-    (e) =>
+  return importModal.value.humanizeEntries.filter((e) => {
+    if (importModal.value.withLogsOnly && (e.active_days || 0) <= 0) {
+      return false;
+    }
+    if (!q) return true;
+    return (
       String(e.raw_name || '').toLowerCase().includes(q) ||
       String(e.target_name || '').toLowerCase().includes(q) ||
       (e.device_ids || []).some((id) => String(id).toLowerCase().includes(q))
-  );
+    );
+  });
 });
 
 const uniqueTargetNames = computed(() => {
@@ -1192,26 +1203,59 @@ const selectedHumanizeCount = computed(() =>
   importModal.value.humanizeEntries.filter((e) => e.include).length
 );
 
+const isAllFilteredSelected = computed(() => {
+  if (filteredHumanizeEntries.value.length === 0) return false;
+  return filteredHumanizeEntries.value.every((e) => e.include);
+});
+
 const hasAnyRegisteredStaff = computed(() =>
   importModal.value.humanizeEntries.some((e) => e.is_registered)
 );
 
-const selectAllHumanize = (val) => {
-  importModal.value.humanizeEntries.forEach((e) => {
-    e.include = val;
+const toggleSelectAllFiltered = (checked) => {
+  filteredHumanizeEntries.value.forEach((e) => {
+    e.include = checked;
   });
 };
 
-const selectOnlyWithLogs = () => {
-  importModal.value.humanizeEntries.forEach((e) => {
-    e.include = !e.is_noise && (e.active_days || 0) > 0;
-  });
+const onWithLogsOnlyChange = () => {
+  if (importModal.value.withLogsOnly) {
+    importModal.value.humanizeEntries.forEach((e) => {
+      e.include = !e.is_noise && (e.active_days || 0) > 0;
+    });
+  }
 };
 
 const selectOnlyRegistered = () => {
   importModal.value.humanizeEntries.forEach((e) => {
     e.include = Boolean(e.is_registered);
   });
+};
+
+const openNameEdit = (item) => {
+  item.mergeSearch = '';
+  item.is_editing = true;
+};
+
+const getFilteredMergeNames = (query) => {
+  const q = (query || '').trim().toUpperCase();
+  if (!q) return [];
+  return uniqueTargetNames.value
+    .filter((n) => n.includes(q))
+    .slice(0, 8);
+};
+
+const selectMergeName = (item, selectedName) => {
+  item.target_name = selectedName;
+  item.mergeSearch = '';
+  item.is_editing = false;
+};
+
+const applyFirstMatch = (item) => {
+  const matches = getFilteredMergeNames(item.mergeSearch);
+  if (matches.length > 0) {
+    selectMergeName(item, matches[0]);
+  }
 };
 
 const goToHumanizeStep = async () => {
@@ -1236,11 +1280,12 @@ const goToHumanizeStep = async () => {
         target_name: rememberedTarget || e.target_name,
         include: e.is_noise ? false : true,
         is_editing: false,
+        mergeSearch: '',
       };
     });
     importModal.value.step = 2;
   } catch (err) {
-    importModal.value.error = err.response?.data?.message || 'Gagal membaca fail Excel untuk semakan nama.';
+    importModal.value.error = err.response?.data?.message || 'Failed to read Excel files for name review.';
   } finally {
     importModal.value.previewing = false;
   }
@@ -1278,11 +1323,11 @@ const submitFinalImport = async () => {
     const res = await api.post('/attendances/import', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
-    statusMessage.value = res.data.message || 'Fail Excel berjaya diimport!';
+    statusMessage.value = res.data.message || 'Excel files successfully imported!';
     importModal.value.open = false;
     await fetchData(res.data.import_id);
   } catch (err) {
-    importModal.value.error = err.response?.data?.message || 'Ralat semasa mengimport fail Excel.';
+    importModal.value.error = err.response?.data?.message || 'Error while importing Excel files.';
   } finally {
     uploading.value = false;
   }
@@ -1295,10 +1340,10 @@ const updateStaffDepartment = async (staff, newDept) => {
     });
     staff.department = res.data.department;
     statusError.value = false;
-    statusMessage.value = `Jabatan untuk ${staff.staff_name} dikemas kini kepada ${newDept}.`;
+    statusMessage.value = `Department for ${staff.staff_name} updated to ${newDept}.`;
   } catch (err) {
     statusError.value = true;
-    statusMessage.value = 'Gagal mengemas kini jabatan staf.';
+    statusMessage.value = 'Failed to update employee department.';
   }
 };
 
@@ -1358,26 +1403,26 @@ const saveRevision = async () => {
     }
 
     statusError.value = false;
-    statusMessage.value = `Semakan manual hari ke-${reviseModal.value.day} (${staff?.staff_name || ''}) telah disimpan.`;
+    statusMessage.value = `Manual revision for Day ${reviseModal.value.day} (${staff?.staff_name || ''}) saved.`;
     reviseModal.value.open = false;
   } catch (err) {
     statusError.value = true;
-    statusMessage.value = err.response?.data?.message || 'Gagal menyimpan semakan manual.';
+    statusMessage.value = err.response?.data?.message || 'Failed to save manual revision.';
   } finally {
     savingRevise.value = false;
   }
 };
 
 const deleteImport = async (id) => {
-  if (!confirm('Padam rekod fail Excel ini dari pangkalan data?')) return;
+  if (!confirm('Delete this Excel import record from the database?')) return;
   try {
     await api.delete(`/attendances/${id}`);
     statusError.value = false;
-    statusMessage.value = 'Rekod import telah dipadam.';
+    statusMessage.value = 'Import record deleted.';
     await fetchData();
   } catch (err) {
     statusError.value = true;
-    statusMessage.value = 'Gagal memadam rekod.';
+    statusMessage.value = 'Failed to delete record.';
   }
 };
 
@@ -1394,10 +1439,10 @@ const filteredAttendLogs = computed(() => {
 
   return [...filtered].sort((a, b) => {
     if (sortBy.value === 'name_asc') {
-      return (a.staff_name || '').localeCompare(b.staff_name || '', 'ms', { sensitivity: 'base' });
+      return (a.staff_name || '').localeCompare(b.staff_name || '', 'en', { sensitivity: 'base' });
     }
     if (sortBy.value === 'name_desc') {
-      return (b.staff_name || '').localeCompare(a.staff_name || '', 'ms', { sensitivity: 'base' });
+      return (b.staff_name || '').localeCompare(a.staff_name || '', 'en', { sensitivity: 'base' });
     }
     return Number(a.device_user_id || 0) - Number(b.device_user_id || 0);
   });
@@ -1424,7 +1469,7 @@ const countSpecialDays = (staff) => {
   });
 
   const siteSummary = Object.entries(siteBreakdown)
-    .map(([k, v]) => `${k}: ${v} hari`)
+    .map(([k, v]) => `${k}: ${v}d`)
     .join(', ');
 
   const siteShortList = Object.keys(siteBreakdown).slice(0, 2).join('/');
@@ -1479,21 +1524,21 @@ const cellBgStyle = (dayObj) => {
 };
 
 const cellTooltip = (dayObj) => {
-  const parts = [`Hari ${dayObj.day} (Klik untuk sunting)`];
+  const parts = [`Day ${dayObj.day} (Click to edit)`];
   if (dayObj.shift) {
-    parts.push(`Lokasi/Status: ${dayObj.shift}`);
+    parts.push(`Location/Status: ${dayObj.shift}`);
   }
   if (dayObj.times && dayObj.times.length > 0) {
-    parts.push(`Semua log mesin: ${dayObj.times.join(', ')}`);
+    parts.push(`Device logs: ${dayObj.times.join(', ')}`);
   }
   if ((dayObj.ot_minutes || 0) > 0) {
-    parts.push(`Tempoh OT Harian: ${dayObj.ot_label}`);
+    parts.push(`Daily OT: ${dayObj.ot_label}`);
   }
   if (dayObj.is_late) {
-    parts.push(`Lewat ${dayObj.late_minutes} minit`);
+    parts.push(`Late ${dayObj.late_minutes} min`);
   }
   if (dayObj.remark) {
-    parts.push(`Catatan HR: ${dayObj.remark}`);
+    parts.push(`HR Remark: ${dayObj.remark}`);
   }
   return parts.join(' | ');
 };
@@ -1504,7 +1549,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* BAR TAB DI ATAS JADUAL */
+/* TABLE TABS BAR */
 .table-tabs-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1549,13 +1594,13 @@ onMounted(() => {
   background: #ffffff;
 }
 
-/* PETUNJUK WARNA STATUS (DI TENGAH) */
+/* COMPACT STATUS LEGEND (1 ROW) */
 .color-legend-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  padding: 8px 14px;
+  gap: 8px;
+  padding: 7px 14px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
@@ -1563,13 +1608,7 @@ onMounted(() => {
   color: #475569;
 }
 
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-/* KOTAK DRAG & DROP MODAL IMPORT */
+/* DROPZONE */
 .dropzone-box {
   border: 2px dashed #93c5fd;
   border-radius: 10px;
@@ -1586,7 +1625,7 @@ onMounted(() => {
   background: #eff6ff;
 }
 
-/* JADUAL INDUK RINGKASAN */
+/* MASTER SUMMARY TABLE */
 .master-table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -1625,7 +1664,7 @@ onMounted(() => {
   filter: brightness(0.965);
 }
 
-/* JADUAL GRID EXCEL PADAT (COMPACT MATRIX 1-31 HARI) */
+/* COMPACT EXCEL MATRIX */
 .excel-matrix-wrap {
   width: 100%;
   overflow-x: auto;
