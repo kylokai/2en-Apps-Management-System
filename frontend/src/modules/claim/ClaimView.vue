@@ -34,6 +34,8 @@ const projectFilter = ref('');
 const searchQuery = ref('');
 const staffSearch = ref('');
 const staffStatusFilter = ref('ALL');
+const managerSearch = ref('');
+const managerStatusFilter = ref('ALL');
 const summaryMonth = ref(new Date().toISOString().slice(0, 7));
 const notifications = ref([]);
 const showNotif = ref(false);
@@ -285,22 +287,54 @@ const teamClaims = computed(() =>
 );
 
 const managerDisplayedClaims = computed(() => {
-  if (managerTab.value === 'pending') return teamClaims.value.filter(c => c.status === 'PENDING_MANAGER');
-  if (managerTab.value === 'history') return teamClaims.value.filter(c => c.status !== 'PENDING_MANAGER');
-  return myClaims.value;
+  let list = [];
+  if (managerTab.value === 'pending') {
+    list = teamClaims.value.filter(c => c.status === 'PENDING_MANAGER');
+  } else if (managerTab.value === 'history') {
+    list = teamClaims.value.filter(c => c.status !== 'PENDING_MANAGER');
+  } else {
+    list = myClaims.value;
+  }
+
+  return list.filter(c => {
+    if (managerTab.value !== 'pending' && managerStatusFilter.value !== 'ALL') {
+      if (managerStatusFilter.value === 'OVER_QUOTA') {
+        if (Number(c.is_over_quota) !== 1) return false;
+      } else if (managerStatusFilter.value === 'IN_PROGRESS') {
+        if (!['PENDING_MANAGER', 'PENDING_HR', 'VERIFIED_HR'].includes(c.status)) return false;
+      } else if (c.status !== managerStatusFilter.value) {
+        return false;
+      }
+    }
+    if (managerSearch.value) {
+      const q = managerSearch.value.toLowerCase();
+      const matchStaff = (c.employee_name || '').toLowerCase().includes(q);
+      const matchProj = (c.project_name || '').toLowerCase().includes(q);
+      const matchCat = (c.categories_summary || '').toLowerCase().includes(q);
+      if (!matchStaff && !matchProj && !matchCat) return false;
+    }
+    return true;
+  });
 });
 
 const hrMasterClaims = computed(() =>
   claims.value.filter(c => !['DRAFT', 'PENDING_MANAGER'].includes(c.status))
 );
 
+const dynamicProjectOptions = computed(() => {
+  const fromClaims = hrMasterClaims.value.map(c => (c.project_name || '').trim()).filter(Boolean);
+  return Array.from(new Set([...projectOptions, ...fromClaims])).sort();
+});
+
 const hrDisplayedClaims = computed(() =>
   hrMasterClaims.value.filter(c => {
     if (summaryMonth.value && c.claim_date && !String(c.claim_date).startsWith(summaryMonth.value)) return false;
     if (hrTypeFilter.value !== 'ALL' && c.claim_type !== hrTypeFilter.value) return false;
-    if (hrStatusFilter.value !== 'ALL') {
-    if (hrStatusFilter.value === 'IN_PROGRESS' && !['PENDING_HR', 'VERIFIED_HR'].includes(c.status)) return false;
-    if (hrStatusFilter.value !== 'IN_PROGRESS' && c.status !== hrStatusFilter.value) return false;
+    if (hrStatusFilter.value === 'OVER_QUOTA') {
+      if (Number(c.is_over_quota) !== 1) return false;
+    } else if (hrStatusFilter.value !== 'ALL') {
+      if (hrStatusFilter.value === 'IN_PROGRESS' && !['PENDING_HR', 'VERIFIED_HR'].includes(c.status)) return false;
+      if (hrStatusFilter.value !== 'IN_PROGRESS' && c.status !== hrStatusFilter.value) return false;
     }
     if (projectFilter.value && c.project_name !== projectFilter.value) return false;
     if (searchQuery.value) {
@@ -318,8 +352,26 @@ const hrPage = ref(1);
 const managerPage = ref(1);
 const staffPage = ref(1);
 
+watch(projectFilter, (newProj) => {
+  if (newProj && hrTypeFilter.value !== 'ALL') {
+    const hasMatchInCurrentTab = hrMasterClaims.value.some(c =>
+      (!summaryMonth.value || (c.claim_date && String(c.claim_date).startsWith(summaryMonth.value))) &&
+      c.project_name === newProj &&
+      c.claim_type === hrTypeFilter.value
+    );
+    if (!hasMatchInCurrentTab) {
+      hrTypeFilter.value = 'ALL';
+    }
+  }
+});
+
 watch([hrTypeFilter, hrStatusFilter, projectFilter, searchQuery, summaryMonth], () => { hrPage.value = 1; });
-watch([managerTab], () => { managerPage.value = 1; });
+watch([managerTab], () => {
+  managerPage.value = 1;
+  managerSearch.value = '';
+  managerStatusFilter.value = 'ALL';
+});
+watch([managerSearch, managerStatusFilter], () => { managerPage.value = 1; });
 watch([staffSearch, staffStatusFilter], () => { staffPage.value = 1; });
 
 const hrTotalPages = computed(() => Math.max(1, Math.ceil(hrDisplayedClaims.value.length / PAGE_SIZE)));
@@ -342,12 +394,26 @@ const staffPaginatedClaims = computed(() => {
 
 /* Summary cards */
 const projectSummaryWithPct = computed(() => {
-  const totalAll = projectSummary.value.reduce((s, p) => s + (parseFloat(p.total_spent) || 0), 0);
-  return projectSummary.value.map((p, idx) => {
-    const spent = parseFloat(p.total_spent) || 0;
-    const pct = totalAll > 0 ? Math.round((spent / totalAll) * 100) : 0;
-    return { ...p, rank: idx + 1, pct };
+  const monthClaims = hrMasterClaims.value.filter(c =>
+    (!summaryMonth.value || (c.claim_date && String(c.claim_date).startsWith(summaryMonth.value))) &&
+    c.status !== 'REJECTED'
+  );
+  const grouped = {};
+  monthClaims.forEach(c => {
+    const proj = (c.project_name || 'Unassigned').trim();
+    if (!grouped[proj]) {
+      grouped[proj] = { project_name: proj, total_spent: 0, total_claims: 0 };
+    }
+    grouped[proj].total_spent += parseFloat(c.approved_amount ?? c.net_amount) || 0;
+    grouped[proj].total_claims += 1;
   });
+  const list = Object.values(grouped).sort((a, b) => b.total_spent - a.total_spent);
+  const totalAll = list.reduce((s, p) => s + p.total_spent, 0);
+  return list.map((p, idx) => ({
+    ...p,
+    rank: idx + 1,
+    pct: totalAll > 0 ? Math.round((p.total_spent / totalAll) * 100) : 0
+  }));
 });
 
 const staffStats = computed(() => {
@@ -364,10 +430,11 @@ const staffStats = computed(() => {
 
 const managerStats = computed(() => {
   const awaitingCount = teamClaims.value.filter(c => c.status === 'PENDING_MANAGER').length;
+  const forwardedCount = teamClaims.value.filter(c => c.status !== 'PENDING_MANAGER' && c.status !== 'REJECTED').length;
   const deptSpending = teamClaims.value
     .filter(c => !['REJECTED', 'DRAFT'].includes(c.status))
     .reduce((s, c) => s + (parseFloat(c.net_amount) || 0), 0);
-  return { awaitingCount, deptSpending };
+  return { awaitingCount, forwardedCount, deptSpending };
 });
 
 const hrStats = computed(() => {
@@ -1032,6 +1099,10 @@ function clearAllNotifications() {
 
 
 /* Labels */
+function isClaimOverQuota(c) {
+  return Number(c?.is_over_quota) === 1;
+}
+
 function formatClaimType(t) {
   if (t === 'PETTY_CASH') return 'Petty Cash';
   if (t === 'MEMO_PKN_KEDAH') return 'Memo/Claim PKN, Kedah';
@@ -1171,7 +1242,6 @@ onMounted(async () => {
               <div class="section-title" style="margin-bottom: 2px;">Project Summary</div>
             </div>
             <div style="display: flex; gap: 8px; align-items: center;">
-              <button v-if="projectFilter" class="btn btn-sm" @click="projectFilter = ''">Reset ({{ projectFilter }})</button>
               <input v-model="summaryMonth" type="month" style="width: 160px;" />
             </div>
           </div>
@@ -1196,37 +1266,27 @@ onMounted(async () => {
         </div>
 
         <div class="card">
-          <div class="card-head-row">
-            <div class="tab-row">
-              <button class="btn btn-sm" :class="{ 'btn-primary': hrTypeFilter === 'ALL' }" @click="hrTypeFilter = 'ALL'">
-                All ({{ hrStats.allCount }})
-              </button>
-              <button class="btn btn-sm" :class="{ 'btn-primary': hrTypeFilter === 'PETTY_CASH' }" @click="hrTypeFilter = 'PETTY_CASH'">
-                Petty Cash ({{ hrStats.pettyCount }})
-              </button>
-              <button class="btn btn-sm" :class="{ 'btn-primary': hrTypeFilter === 'MEMO_PKN_KEDAH' }" @click="hrTypeFilter = 'MEMO_PKN_KEDAH'">
-                Memo/Claim PKN, Kedah ({{ hrStats.memoCount }})
-              </button>
-              <button class="btn btn-sm" :class="{ 'btn-primary': hrTypeFilter === 'OTHER' }" @click="hrTypeFilter = 'OTHER'">
-                Other Claims ({{ hrStats.otherCount }})
-              </button>
-            </div>
-          </div>
-
-          <div class="filter-row" style="margin-bottom: 10px;">
+          <div class="filter-row" style="grid-template-columns: minmax(180px, 1.6fr) 1fr 1fr 1fr; margin-bottom: 12px;">
             <input v-model="searchQuery" type="text" placeholder="Search Ref No / Name" />
+            <select v-model="hrTypeFilter">
+              <option value="ALL">All Claim Types ({{ hrStats.allCount }})</option>
+              <option value="PETTY_CASH">Petty Cash ({{ hrStats.pettyCount }})</option>
+              <option value="MEMO_PKN_KEDAH">Memo/Claim PKN, Kedah ({{ hrStats.memoCount }})</option>
+              <option value="OTHER">Other Claims ({{ hrStats.otherCount }})</option>
+            </select>
             <select v-model="projectFilter">
               <option value="">All Projects</option>
-              <option v-for="p in projectOptions" :key="p" :value="p">{{ p }}</option>
+              <option v-for="p in dynamicProjectOptions" :key="p" :value="p">{{ p }}</option>
             </select>
             <select v-model="hrStatusFilter">
               <option value="ALL">All Statuses</option>
               <option value="IN_PROGRESS">In Progress</option>
               <option value="KIV">KIV</option>
               <option value="PAID">Paid</option>
+              <option value="OVER_QUOTA">Over Quota</option>
               <option value="REJECTED">Decline</option>
             </select>
-           </div>
+          </div>
 
           <div style="overflow-x: auto;">
             <div class="table-scroll">
@@ -1247,7 +1307,19 @@ onMounted(async () => {
               </thead>
               <tbody>
                 <tr v-if="loading"><td colspan="10" class="empty-cell">Loading...</td></tr>
-                <tr v-else-if="!hrDisplayedClaims.length"><td colspan="10" class="empty-cell">No claim records found.</td></tr>
+                <tr v-else-if="!hrDisplayedClaims.length">
+                  <td colspan="10" class="empty-cell">
+                    No matching records for the current filter combination.
+                    <button
+                      type="button"
+                      class="table-link-btn primary"
+                      style="margin-left: 6px;"
+                      @click="hrTypeFilter = 'ALL'; hrStatusFilter = 'ALL'; projectFilter = ''; searchQuery = '';"
+                    >
+                      Reset all filters
+                    </button>
+                  </td>
+                </tr>
                 <tr v-for="c in hrPaginatedClaims" :key="c.id" class="clickable" @click="openDetail(c.id)">
                   <td><strong class="ref-link">{{ c.ref_no }}</strong></td>
                   <td>{{ c.employee_name }}</td>
@@ -1277,7 +1349,12 @@ onMounted(async () => {
                   <td>{{ formatDate(c.claim_date) }}</td>
                   <td>{{ c.project_name }}</td>
                   <td>{{ formatClaimType(c.claim_type) }}</td>
-                  <td>RM {{ money(c.net_amount) }}</td>
+                  <td>
+                    <div>RM {{ money(c.net_amount) }}</div>
+                    <div v-if="isClaimOverQuota(c)" style="font-size: 10px; font-weight: 700; color: #dc2626; line-height: 1.2;">
+                      Over Quota
+                    </div>
+                  </td>
                   <td>{{ c.approved_amount != null ? 'RM ' + money(c.approved_amount) : '-' }}</td>
                   <td>{{ formatDate(c.payment_date) }}</td>
                 </tr>
@@ -1301,14 +1378,21 @@ onMounted(async () => {
 
       <!-- ===== Manager Dashboard ===== -->
       <template v-else-if="isManager">
-        <div class="stat-grid-2" style="margin-bottom: 14px;">
+        <div class="stat-grid-3" style="margin-bottom: 14px;">
           <div class="card">
             <div class="stat-top"><small>Awaiting My Approval</small></div>
             <div class="stat-val">{{ pluralClaim(managerStats.awaitingCount) }}</div>
+            <div class="hint">Pending your review</div>
+          </div>
+          <div class="card">
+            <div class="stat-top"><small>Forwarded to HR</small></div>
+            <div class="stat-val">{{ pluralClaim(managerStats.forwardedCount) }}</div>
+            <div class="hint">Approved &amp; processed by HR</div>
           </div>
           <div class="card">
             <div class="stat-top"><small>Department Spending</small></div>
             <div class="stat-val">RM {{ money(managerStats.deptSpending) }}</div>
+            <div class="hint">Total active team claims</div>
           </div>
         </div>
 
@@ -1327,6 +1411,28 @@ onMounted(async () => {
           </div>
 
           <div style="padding: 14px; overflow-x: auto;">
+            <div
+              class="filter-row"
+              :style="{
+                gridTemplateColumns: managerTab === 'pending' ? 'minmax(220px, 360px)' : 'minmax(220px, 360px) auto',
+                marginBottom: '10px'
+              }"
+            >
+              <input
+                v-model="managerSearch"
+                type="text"
+                :placeholder="managerTab === 'my' ? 'Search Project / Category' : 'Search Staff / Project / Category'"
+              />
+              <select v-if="managerTab !== 'pending'" v-model="managerStatusFilter" style="width: 155px;">
+                <option value="ALL">All Statuses</option>
+                <option v-if="managerTab === 'my'" value="DRAFT">Draft</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="KIV">KIV</option>
+                <option value="PAID">Paid</option>
+                <option v-if="managerTab === 'history'" value="OVER_QUOTA">Over Quota</option>
+                <option value="REJECTED">Decline</option>
+              </select>
+            </div>
             <table class="claim-table">
               <thead>
                 <tr>
@@ -1349,7 +1455,12 @@ onMounted(async () => {
                   <td>{{ formatDate(c.claim_date) }}</td>
                   <td>{{ c.project_name }}</td>
                   <td>{{ c.categories_summary }}</td>
-                  <td>RM {{ money(c.net_amount) }}</td>
+                  <td>
+                    <div>RM {{ money(c.net_amount) }}</div>
+                    <div v-if="managerTab !== 'my' && isClaimOverQuota(c)" style="font-size: 10px; font-weight: 700; color: #dc2626; line-height: 1.2;">
+                      Over Quota
+                    </div>
+                  </td>
                   <td>
                   <span :class="statusPillClass(c.status)">{{ formatStatusLabel(c) }}</span>
                   <small v-if="formatStatusStage(c)" class="hint" style="display:block;margin-top:2px">
@@ -1380,6 +1491,16 @@ onMounted(async () => {
               </tbody>
             </table>
           </div>
+          <div class="pagination-bar" style="padding: 0 14px 14px;">
+            <div class="hint">
+              Showing {{ managerDisplayedClaims.length ? ((managerPage - 1) * PAGE_SIZE + 1) : 0 }}–{{ Math.min(managerPage * PAGE_SIZE, managerDisplayedClaims.length) }} of {{ managerDisplayedClaims.length }} claims
+            </div>
+            <div v-if="managerTotalPages > 1" class="pagination-controls">
+              <button class="btn btn-sm" :disabled="managerPage <= 1" @click="managerPage--">‹ Prev</button>
+              <span class="hint">Page {{ managerPage }} of {{ managerTotalPages }}</span>
+              <button class="btn btn-sm" :disabled="managerPage >= managerTotalPages" @click="managerPage++">Next ›</button>
+            </div>
+          </div>
         </div>
       </template>
 
@@ -1408,7 +1529,7 @@ onMounted(async () => {
             <div class="section-title" style="margin-bottom: 0;">My Claims</div>
           </div>
 
-          <div class="filter-row" style="grid-template-columns: minmax(180px, 2fr) 1fr; margin-bottom: 10px;">
+          <div class="filter-row" style="grid-template-columns: minmax(220px, 360px) auto; margin-bottom: 10px;">
             <input v-model="staffSearch" type="text" placeholder="Search Project / Category" />
             <select v-model="staffStatusFilter" style="width:155px">
               <option value="ALL">All Statuses</option>
@@ -1712,7 +1833,7 @@ onMounted(async () => {
       </div>
 
       <div
-        v-if="Number(selectedDetail.claim.is_over_quota) === 1 || selectedDetail.logs.some(l => String(l.remarks || '').toLowerCase().includes('over quota'))"
+        v-if="(canManagerAct(selectedDetail.claim) || canVerify(selectedDetail.claim)) && (Number(selectedDetail.claim.is_over_quota) === 1 || selectedDetail.logs.some(l => String(l.remarks || '').toLowerCase().includes('over quota')))"
         class="warn-box no-print"
         style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;"
       >
@@ -1755,6 +1876,13 @@ onMounted(async () => {
                 {{ isHR ? selectedDetail.claim.ref_no : formatClaimType(selectedDetail.claim.claim_type) + ' — ' + selectedDetail.claim.project_name }}
                 <span :class="statusPillClass(selectedDetail.claim.status)" style="margin-left: 8px;">
                   {{ formatStatusLabel(selectedDetail.claim) }}
+                </span>
+                <span
+                  v-if="isClaimOverQuota(selectedDetail.claim)"
+                  class="pill red"
+                  style="margin-left: 6px; font-weight: 700;"
+                >
+                  Over Quota
                 </span>
               </h2>
               <small v-if="formatStatusStage(selectedDetail.claim)" class="hint">
