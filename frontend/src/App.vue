@@ -139,7 +139,7 @@ function notify(msg, explicitType = null) {
     toastType.value = explicitType;
   } else {
     const m = String(msg).toLowerCase();
-    if (/(cannot|error|failed|exceed|invalid|mismatch|unauthorized|gagal|blocked|must match|required|please enter|please select|please click|deleted)/.test(m)) {
+    if (/(cannot|error|failed|exceed|invalid|mismatch|unauthorized|gagal|blocked|must match|required|please enter|please select|please click|deleted|declined)/.test(m)) {
       toastType.value = 'error';
     } else if (/(warning|duplicate|differs|kiv|skipped|not configured)/.test(m)) {
       toastType.value = 'warning';

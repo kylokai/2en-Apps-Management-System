@@ -1825,13 +1825,6 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div v-if="selectedDetail.claim.status === 'REJECTED' && selectedDetail.claim.rejection_remarks" class="reject-banner no-print" style="margin-bottom: 12px;">
-        <strong>Decline Reason:</strong> {{ selectedDetail.claim.rejection_remarks }}
-      </div>
-      <div v-else-if="selectedDetail.claim.status === 'KIV' && selectedDetail.claim.rejection_remarks" class="warn-box no-print" style="margin-bottom: 12px;">
-        <strong>KIV Reason:</strong> {{ selectedDetail.claim.rejection_remarks }}
-      </div>
-
       <div
         v-if="(canManagerAct(selectedDetail.claim) || canVerify(selectedDetail.claim)) && (Number(selectedDetail.claim.is_over_quota) === 1 || selectedDetail.logs.some(l => String(l.remarks || '').toLowerCase().includes('over quota')))"
         class="warn-box no-print"
@@ -1890,6 +1883,13 @@ onMounted(async () => {
               </small>
             </div>
             <span class="hint">Read only</span>
+          </div>
+
+          <div v-if="selectedDetail.claim.status === 'REJECTED' && selectedDetail.claim.rejection_remarks" class="reject-banner no-print" style="margin-bottom: 14px; border-radius: 8px;">
+            <strong>Decline Reason:</strong> {{ selectedDetail.claim.rejection_remarks }}
+          </div>
+          <div v-else-if="selectedDetail.claim.status === 'KIV' && selectedDetail.claim.rejection_remarks" class="warn-box no-print" style="margin-bottom: 14px; border-radius: 8px;">
+            <strong>KIV Reason:</strong> {{ selectedDetail.claim.rejection_remarks }}
           </div>
 
           <div class="detail-info-grid info-meta-grid" style="margin-bottom: 14px;">
