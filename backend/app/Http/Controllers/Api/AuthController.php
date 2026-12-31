@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\UserAccount;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -40,6 +41,7 @@ class AuthController extends Controller
             ->where('id', DB::table('employees')->where('user_id', $user->id)->value('id'))
             ->first();
 
+        // Pastikan rekod User wujud (untuk keserasian modul lain)
         $authUser = User::whereRaw('LOWER(email) = ?', [$email])->first();
         if (!$authUser) {
             $authUser = User::create([
@@ -48,12 +50,15 @@ class AuthController extends Controller
                 'password' => Hash::make($request->password),
             ]);
         }
-        $authUser->tokens()->delete();
-        $token = $authUser->createToken('hr-workspace')->plainTextToken;
 
         if (Schema::hasColumn('user_accounts', 'last_login_at')) {
             DB::table('user_accounts')->where('id', $user->id)->update(['last_login_at' => now()]);
         }
+
+        // Jana satu Bearer token rasmi daripada UserAccount
+        $account = UserAccount::findOrFail($user->id);
+        $account->tokens()->where('name', 'hrms-web')->delete();
+        $token = $account->createToken('hrms-web')->plainTextToken;
 
         return response()->json([
             'status' => 'success',

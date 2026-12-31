@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const TOKEN_KEY = 'hr_token';
+// Token keys diasingkan mengikut modul supaya tidak bertindih
+const LEAVE_TOKEN_KEY = 'hr_token';
+const PROFILE_TOKEN_KEY = 'hrApiToken';
 
 // API base URL strategy:
 // - Dev: default '/api' + Vite proxy (frontend/vite.config.js) forwards to backend.
@@ -24,16 +26,16 @@ api.interceptors.request.use((config) => {
 
 // Fungsi & header dari modul Leave
 export function getAuthToken() {
-  return localStorage.getItem(TOKEN_KEY);
+  return localStorage.getItem(LEAVE_TOKEN_KEY);
 }
 
 export function setAuthToken(token) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
+  if (token) localStorage.setItem(LEAVE_TOKEN_KEY, token);
   else clearAuthToken();
 }
 
 export function clearAuthToken() {
-  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(LEAVE_TOKEN_KEY);
 }
 
 api.interceptors.request.use((config) => {
@@ -53,5 +55,29 @@ api.interceptors.response.use(
     return Promise.reject(error);
   },
 );
+
+// Fungsi & header dari modul Profile
+/** Store the bearer token issued at login and send it on every request. */
+export function setApiToken(token) {
+  try {
+    if (token) localStorage.setItem(PROFILE_TOKEN_KEY, token);
+    else localStorage.removeItem(PROFILE_TOKEN_KEY);
+  } catch (e) {
+    // Storage may be unavailable in private browsing; in-memory header still works.
+  }
+  if (token) api.defaults.headers.common.Authorization = `Bearer ${token}`;
+  else delete api.defaults.headers.common.Authorization;
+}
+
+export function clearApiToken() {
+  setApiToken(null);
+}
+
+try {
+  const saved = localStorage.getItem(PROFILE_TOKEN_KEY);
+  if (saved) api.defaults.headers.common.Authorization = `Bearer ${saved}`;
+} catch (e) {
+  // Ignore storage failures.
+}
 
 export default api;

@@ -158,5 +158,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call(LeaveSeeder::class);
+        // 5. Demo payslips for every employee (HR can replace them with real files).
+        $this->call(PayslipSeeder::class);
     }
 }

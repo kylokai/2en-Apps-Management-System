@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\ClaimController;
 use App\Http\Controllers\LeaveController as LeaveModuleController;
+use App\Http\Controllers\Api\PayslipController;
 
 Route::get('/health', function () {
     return response()->json(['status' => 'ok']);
@@ -21,14 +22,14 @@ Route::prefix('staff')->group(function () {
     Route::put('/{id}', [StaffController::class, 'update']);
 });
 
-<<<<<<< HEAD
 Route::prefix('attendances')->group(function () {
     Route::get('/', [AttendanceController::class, 'index']);
     Route::post('/preview', [AttendanceController::class, 'previewFiles']);
     Route::post('/import', [AttendanceController::class, 'importExcel']);
     Route::post('/logs/{id}/revise', [AttendanceController::class, 'reviseLog']);
     Route::delete('/{id}', [AttendanceController::class, 'destroy']);
-=======
+});
+
 Route::prefix('attendance')->group(function () {
     Route::get('/', [AttendanceController::class, 'index']);
     Route::post('/clock-in', [AttendanceController::class, 'clockIn']);
@@ -39,12 +40,28 @@ Route::prefix('leave')->group(function () {
     Route::get('/', [LeaveController::class, 'index']);
     Route::post('/', [LeaveController::class, 'store']);
     Route::post('/{id}/status', [LeaveController::class, 'updateStatus']);
->>>>>>> origin/feature/module-4-claim
 });
 
 Route::prefix('claims')->group(function () {
     Route::get('/', [ClaimController::class, 'index']);
-<<<<<<< HEAD
+    Route::post('/', [ClaimController::class, 'store']);
+    Route::get('/pantry-quota', [ClaimController::class, 'checkPantryQuota']);
+    Route::get('/export', [ClaimController::class, 'exportCsv']);
+    Route::get('/{id}', [ClaimController::class, 'show']);
+    Route::post('/{id}/approve', [ClaimController::class, 'approveManager']);
+    Route::post('/{id}/reject', [ClaimController::class, 'reject']);
+    Route::post('/{id}/kiv', [ClaimController::class, 'kivHr']);
+    Route::post('/scan-receipt', [ClaimController::class, 'scanReceipt']);
+    Route::post('/{id}/verify', [ClaimController::class, 'verifyHr']);
+    Route::post('/{id}/pay', [ClaimController::class, 'recordPayment']);
+    Route::post('/{id}/resubmit', [ClaimController::class, 'resubmit']);
+});
+
+Route::prefix('payslips')->group(function () {
+    Route::get('/', [PayslipController::class, 'index']);
+    Route::post('/', [PayslipController::class, 'store']);
+    Route::get('/{id}/download', [PayslipController::class, 'download'])->whereNumber('id');
+    Route::delete('/{id}', [PayslipController::class, 'destroy'])->whereNumber('id');
 });
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -70,17 +87,4 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/', [LeaveModuleController::class, 'addHoliday']);
         Route::delete('/{id}', [LeaveModuleController::class, 'deleteHoliday']);
     });
-=======
-    Route::post('/', [ClaimController::class, 'store']);
-    Route::get('/pantry-quota', [ClaimController::class, 'checkPantryQuota']);
-    Route::get('/export', [ClaimController::class, 'exportCsv']);
-    Route::get('/{id}', [ClaimController::class, 'show']);
-    Route::post('/{id}/approve', [ClaimController::class, 'approveManager']);
-    Route::post('/{id}/reject', [ClaimController::class, 'reject']);
-    Route::post('/{id}/kiv', [ClaimController::class, 'kivHr']);
-    Route::post('/scan-receipt', [ClaimController::class, 'scanReceipt']);
-    Route::post('/{id}/verify', [ClaimController::class, 'verifyHr']);
-    Route::post('/{id}/pay', [ClaimController::class, 'recordPayment']);
-    Route::post('/{id}/resubmit', [ClaimController::class, 'resubmit']);
->>>>>>> origin/feature/module-4-claim
 });

@@ -26,7 +26,7 @@ USE hr_system;
 -- SET FOREIGN_KEY_CHECKS = 0;
 -- DROP TABLE IF EXISTS audit_logs, generated_letters, letter_templates,
 --   notifications, approval_steps, change_requests, statutory_profiles,
---   bank_accounts, employee_documents, employee_certifications, employee_skills,
+--   bank_accounts, payslips, employee_documents, employee_certifications, employee_skills,
 --   employee_experience, employee_education, employee_family, employment_history,
 --   employees, user_roles, role_permissions, user_accounts, permissions, roles,
 --   positions, departments, branches, companies, ref_statutory_rule,
@@ -572,6 +572,26 @@ CREATE TABLE employee_documents (
   KEY idx_doc_expiry (expiry_date),
   CONSTRAINT fk_doc_emp FOREIGN KEY (employee_id) REFERENCES employees(id)
 ) ENGINE=InnoDB COMMENT='Versioned document repository with expiry alerts';
+
+CREATE TABLE payslips (
+  id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  employee_id     BIGINT UNSIGNED NOT NULL,
+  pay_month       CHAR(7)       NOT NULL COMMENT 'YYYY-MM',
+  title           VARCHAR(150)  NOT NULL DEFAULT 'Monthly payslip',
+  file_name       VARCHAR(255)  NOT NULL COMMENT 'Original upload name',
+  file_path       VARCHAR(500)  NOT NULL COMMENT 'Private object storage key, never public URL',
+  mime_type       VARCHAR(100)  NOT NULL,
+  size_bytes      INT UNSIGNED  NOT NULL,
+  version         SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  notes           TEXT          NULL,
+  uploaded_by     BIGINT UNSIGNED NULL,
+  created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_payslip_employee_month (employee_id, pay_month),
+  KEY idx_payslip_month (pay_month),
+  CONSTRAINT fk_payslip_employee FOREIGN KEY (employee_id) REFERENCES employees(id),
+  CONSTRAINT fk_payslip_uploader FOREIGN KEY (uploaded_by) REFERENCES user_accounts(id) ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Monthly payslips uploaded by HR; private file storage';
 
 CREATE TABLE bank_accounts (
   id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
