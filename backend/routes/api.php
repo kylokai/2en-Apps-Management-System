@@ -1,19 +1,15 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\StaffController;
 use App\Http\Controllers\Api\AttendanceController;
+use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\ClaimController;
 use App\Http\Controllers\LeaveController as LeaveModuleController;
 
 Route::get('/health', function () {
-    return response()->json([
-        'status' => 'ok',
-        'database' => DB::connection()->getDatabaseName(),
-        'total_employees' => DB::table('employees')->count(),
-    ]);
+    return response()->json(['status' => 'ok']);
 });
 
 Route::post('/login', [AuthController::class, 'login']);
@@ -22,20 +18,33 @@ Route::middleware('auth:sanctum')->get('/user', [AuthController::class, 'user'])
 Route::prefix('staff')->group(function () {
     Route::get('/', [StaffController::class, 'index']);
     Route::post('/', [StaffController::class, 'store']);
-    Route::get('/{id}', [StaffController::class, 'show']);
-    Route::patch('/{id}', [StaffController::class, 'update']);
+    Route::put('/{id}', [StaffController::class, 'update']);
 });
 
+<<<<<<< HEAD
 Route::prefix('attendances')->group(function () {
     Route::get('/', [AttendanceController::class, 'index']);
     Route::post('/preview', [AttendanceController::class, 'previewFiles']);
     Route::post('/import', [AttendanceController::class, 'importExcel']);
     Route::post('/logs/{id}/revise', [AttendanceController::class, 'reviseLog']);
     Route::delete('/{id}', [AttendanceController::class, 'destroy']);
+=======
+Route::prefix('attendance')->group(function () {
+    Route::get('/', [AttendanceController::class, 'index']);
+    Route::post('/clock-in', [AttendanceController::class, 'clockIn']);
+    Route::post('/clock-out', [AttendanceController::class, 'clockOut']);
+});
+
+Route::prefix('leave')->group(function () {
+    Route::get('/', [LeaveController::class, 'index']);
+    Route::post('/', [LeaveController::class, 'store']);
+    Route::post('/{id}/status', [LeaveController::class, 'updateStatus']);
+>>>>>>> origin/feature/module-4-claim
 });
 
 Route::prefix('claims')->group(function () {
     Route::get('/', [ClaimController::class, 'index']);
+<<<<<<< HEAD
 });
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -61,4 +70,17 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/', [LeaveModuleController::class, 'addHoliday']);
         Route::delete('/{id}', [LeaveModuleController::class, 'deleteHoliday']);
     });
+=======
+    Route::post('/', [ClaimController::class, 'store']);
+    Route::get('/pantry-quota', [ClaimController::class, 'checkPantryQuota']);
+    Route::get('/export', [ClaimController::class, 'exportCsv']);
+    Route::get('/{id}', [ClaimController::class, 'show']);
+    Route::post('/{id}/approve', [ClaimController::class, 'approveManager']);
+    Route::post('/{id}/reject', [ClaimController::class, 'reject']);
+    Route::post('/{id}/kiv', [ClaimController::class, 'kivHr']);
+    Route::post('/scan-receipt', [ClaimController::class, 'scanReceipt']);
+    Route::post('/{id}/verify', [ClaimController::class, 'verifyHr']);
+    Route::post('/{id}/pay', [ClaimController::class, 'recordPayment']);
+    Route::post('/{id}/resubmit', [ClaimController::class, 'resubmit']);
+>>>>>>> origin/feature/module-4-claim
 });
