@@ -1,10 +1,12 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
-import api from './services/api';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import api, { getAuthToken, setAuthToken, clearAuthToken } from './services/api';
 import StaffView from './modules/staff/StaffView.vue';
 import LeaveView from './modules/leave/LeaveView.vue';
 import AttendanceView from './modules/attendance/AttendanceView.vue';
 import ClaimView from './modules/claim/ClaimView.vue';
+import { state, pendingQueue } from './leave/core.js';
+import { ALLOWED, TITLES, navigate } from './leave/router.js';
 
 const currentUser = ref(null);
 const loginEmail = ref('aina.rahman@2enapps.my');
@@ -17,6 +19,9 @@ const darkMode = ref(false);
 const health = ref(null);
 const staffList = ref([]);
 const toastMsg = ref('');
+const leaveExpanded = ref(false);
+const leaveScreen = ref('dashboard');
+const leaveInboxCount = ref(0);
 
 const demoAccounts = [
   { label: 'Owner / Boss', email: 'faisal@2enapps.my' },
@@ -31,6 +36,15 @@ const isBoss = computed(() => roleCode.value === 'OWNER_BOSS');
 const isHR = computed(() => roleCode.value === 'HR_ADMIN');
 const isManager = computed(() => roleCode.value === 'MANAGER');
 const canSeeDirectory = computed(() => isBoss.value || isHR.value || isManager.value);
+
+const leaveRoleByCode = {
+  OWNER_BOSS: 'boss', HR_ADMIN: 'hr_admin', MANAGER: 'manager', STAFF: 'staff', INTERN: 'intern',
+};
+const leaveRole = computed(() => leaveRoleByCode[roleCode.value] || 'staff');
+const leaveMenuItems = computed(() => (ALLOWED[leaveRole.value] || ALLOWED.staff).map((screen) => ({
+  screen,
+  label: screen === 'dashboard' ? 'Leave Overview' : TITLES[screen],
+})));
 
 function notify(msg) {
   toastMsg.value = msg;
@@ -47,6 +61,8 @@ async function signIn() {
   loginError.value = '';
   try {
     const res = await api.post('/login', { email: loginEmail.value, password: loginPass.value });
+    setAuthToken(res.data.token);
+    localStorage.setItem('hr_user', JSON.stringify(res.data.user));
     currentUser.value = res.data.user;
     localStorage.setItem('auth_email', currentUser.value.email);
     activeView.value = 'dashboard';
@@ -59,6 +75,8 @@ async function signIn() {
 
 function signOut() {
   localStorage.removeItem('auth_email');
+  clearAuthToken();
+  localStorage.removeItem('hr_user');
   currentUser.value = null;
   activeView.value = 'dashboard';
 }
@@ -68,13 +86,63 @@ function toggleDark() {
   document.body.classList.toggle('dark', darkMode.value);
 }
 
+function syncLeaveNav(event) {
+  const detail = event.detail || {};
+  if (detail.screen) leaveScreen.value = detail.screen;
+  leaveInboxCount.value = pendingQueue(leaveRole.value).length;
+}
+
+function goLeave(screen) {
+  navigate(screen);
+  leaveScreen.value = state.screen;
+  leaveInboxCount.value = pendingQueue(leaveRole.value).length;
+}
+
+function openLeave(screen = 'dashboard') {
+  leaveExpanded.value = true;
+  activeView.value = 'leave';
+  goLeave(screen);
+}
+
+function toggleLeaveMenu() {
+  if (activeView.value !== 'leave') {
+    openLeave('dashboard');
+    return;
+  }
+  leaveExpanded.value = !leaveExpanded.value;
+  goLeave('dashboard');
+}
+
 async function loadSystemData() {
   const [hRes, sRes] = await Promise.all([api.get('/health'), api.get('/staff')]);
   health.value = hRes.data;
   staffList.value = sRes.data.data || [];
 }
 
-onMounted(loadSystemData);
+onMounted(async () => {
+  if (getAuthToken()) {
+    try {
+      await api.get('/user');
+      const storedUser = localStorage.getItem('hr_user');
+      if (storedUser) currentUser.value = JSON.parse(storedUser);
+    } catch {
+      clearAuthToken();
+      localStorage.removeItem('hr_user');
+    }
+  }
+  await loadSystemData();
+  window.addEventListener('leave:toggle-dark', toggleDark);
+  window.addEventListener('leave:unauthorized', signOut);
+  window.addEventListener('leave:ready', syncLeaveNav);
+  window.addEventListener('leave:screen', syncLeaveNav);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('leave:toggle-dark', toggleDark);
+  window.removeEventListener('leave:unauthorized', signOut);
+  window.removeEventListener('leave:ready', syncLeaveNav);
+  window.removeEventListener('leave:screen', syncLeaveNav);
+});
 </script>
 
 <template>
@@ -145,8 +213,28 @@ onMounted(loadSystemData);
         <button class="nav-btn" :class="{ active: activeView === 'dashboard' }" @click="activeView = 'dashboard'">▦ <span v-if="!sidebarMin">Dashboard</span></button>
         <button v-if="isHR" class="nav-btn" :class="{ active: activeView === 'attendance' }" @click="activeView = 'attendance'">◷ <span v-if="!sidebarMin">Attendance</span></button>
         <button class="nav-btn" :class="{ active: activeView === 'leave' }" @click="activeView = 'leave'">▤ <span v-if="!sidebarMin">{{ isBoss ? 'Leave Requests' : 'Leave Application' }}</span></button>
+        <button class="nav-btn" :class="{ active: activeView === 'attendance' }" @click="activeView = 'attendance'">◷ <span v-if="!sidebarMin">Staff Attendance</span></button>
+        <button class="nav-btn nav-item" :class="{ active: activeView === 'leave' }" @click="toggleLeaveMenu">
+          <span>▤</span>
+          <span v-if="!sidebarMin">{{ isBoss ? 'Leave Requests' : 'Leave Application' }}</span>
+          <span v-if="!sidebarMin" class="nav-caret" :class="{ open: leaveExpanded }">⌄</span>
+        </button>
+        <Transition name="leave-menu">
+          <div v-if="!sidebarMin && leaveExpanded" class="nav-sub">
+            <button
+              v-for="item in leaveMenuItems"
+              :key="item.screen"
+              class="nav-sub-item"
+              :class="{ active: activeView === 'leave' && leaveScreen === item.screen }"
+              @click="openLeave(item.screen)"
+            >
+              <span>{{ item.label }}</span>
+              <span v-if="item.screen === 'inbox' && leaveInboxCount">{{ leaveInboxCount }}</span>
+            </button>
+          </div>
+        </Transition>
         <button class="nav-btn" :class="{ active: activeView === 'claim' }" @click="activeView = 'claim'">▧ <span v-if="!sidebarMin">Claim</span></button>
-        <button v-if="canSeeDirectory" class="nav-btn" :class="{ active: activeView === 'directory' }" @click="activeView = 'directory'">☰ <span v-if="!sidebarMin">{{ isManager ? 'Team Directory' : 'Staff Directory' }}</span></button>
+        <button v-if="canSeeDirectory" class="nav-btn" :class="{ active: activeView === 'directory' }" @click="activeView = 'directory'">☰ <span v-if="!sidebarMin">Staff Directory</span></button>
         <button class="nav-btn" :class="{ active: activeView === 'profile' }" @click="activeView = 'profile'">◉ <span v-if="!sidebarMin">Staff Profile</span></button>
       </nav>
 
@@ -186,6 +274,9 @@ onMounted(loadSystemData);
               <button class="btn" style="justify-content:center;padding:18px" @click="activeView = 'leave'">2. Leave</button>
               <button v-if="isHR" class="btn" style="justify-content:center;padding:18px" @click="activeView = 'attendance'">3. Attendance</button>
               <button class="btn" style="justify-content:center;padding:18px" @click="activeView = 'claim'">{{ isHR ? '4. Claim' : '3. Claim' }}</button>
+              <button class="btn" style="justify-content:center;padding:18px" @click="openLeave('dashboard')">2. Leave</button>
+              <button class="btn" style="justify-content:center;padding:18px" @click="activeView = 'attendance'">3. Attendance</button>
+              <button class="btn" style="justify-content:center;padding:18px" @click="activeView = 'claim'">4. Claim</button>
             </div>
           </div>
         </div>
@@ -228,5 +319,53 @@ onMounted(loadSystemData);
 .nav-btn:hover, .nav-btn.active {
   background: rgba(255, 255, 255, 0.18);
   color: #fff;
+}
+.nav-sub {
+  padding: 0 0 6px 42px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.nav-sub-item {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  padding: 6px 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  box-shadow: none;
+}
+.nav-sub-item:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+.nav-sub-item.active {
+  color: #ffffff;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.16);
+}
+.leave-menu-enter-active, .leave-menu-leave-active {
+  transition: max-height 0.18s ease-out, opacity 0.18s ease-out, transform 0.18s ease-out;
+  overflow: hidden;
+}
+.leave-menu-enter-from, .leave-menu-leave-to {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.leave-menu-enter-to, .leave-menu-leave-from {
+  max-height: 420px;
+  opacity: 1;
+  transform: translateY(0);
 }
 </style>
